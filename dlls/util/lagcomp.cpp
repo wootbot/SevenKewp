@@ -143,6 +143,13 @@ void lagcomp_begin(CBasePlayer* plr) {
 	if (sv_unlag->value != 2) {
 		return;
 	}
+
+	// Bots see the current state, there's nothing to compensate. The history is picked by wall time (pfnTime), so on a
+	// server running faster than real time the "closest" state could be many frames old: bots' shots were tested against
+	// where monsters used to be, and hits depended on machine timing (fixed-seed test runs differed).
+	if (plr->pev->flags & FL_FAKECLIENT) {
+		return;
+	}
 	
 	int lastHistoryIdx = g_historyIdx - 1;
 	if (lastHistoryIdx < 0) {
