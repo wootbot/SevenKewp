@@ -47,7 +47,10 @@ uint32_t pcg_hash(uint32_t x) {
 void DoEntWaterPhysics() {
 	static float lastPhysics;
 
-	if (gpGlobals->time - lastPhysics < 0.05f || lastPhysics > gpGlobals->time)
+	// (the game time went back: a new map. The old map's last step would hold the water physics back until its time came round)
+	if (lastPhysics > gpGlobals->time)
+		lastPhysics = 0;
+	if (gpGlobals->time - lastPhysics < 0.05f)
 		return;
 
 	for (int i = 0; i < (int)g_waterPhysicsEnts.size(); i++) {

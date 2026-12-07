@@ -204,6 +204,10 @@ Vector VecCheckThrow ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, 
 void UpdateAiData() {
 	static float lastUpdate;
 
+	// (the game time went back: a new map. The old map's last update would hold this back until its time came round)
+	if (lastUpdate > gpGlobals->time) {
+		lastUpdate = 0;
+	}
 	if (gpGlobals->time - lastUpdate < 0.1f) {
 		return;
 	}

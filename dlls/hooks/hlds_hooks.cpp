@@ -30,6 +30,7 @@
 #include "CBaseSpectator.h"
 #include "hlds_hooks.h"
 #include "env/CSoundEnt.h"
+#include "monster/CTalkSquadMonster.h"
 #include "gamerules.h"
 #include "game.h"
 #include "customentity.h"
@@ -828,6 +829,16 @@ void MarkWeaponSlotConflicts() {
 
 void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
 {
+	// Talk state shared by the map's monsters belongs to the map. A question left unanswered, or a talk-wait time, at the end of
+	// the previous map changed the first talk of this one, so a run's result depended on how long the previous map ran after its game_end.
+	extern int g_fGruntQuestion;
+	extern int g_fAllyQuestion;
+	extern int g_fShockTrooperQuestion;
+	g_fGruntQuestion = 0;
+	g_fAllyQuestion = 0;
+	g_fShockTrooperQuestion = 0;
+	CTalkSquadMonster::g_talkWaitTime = 0;
+
 	if (!g_edictVis) {
 		g_edictVis = new uint32_t[gpGlobals->maxEntities];
 		memset(g_edictVis, 0, sizeof(uint32_t) * gpGlobals->maxEntities);

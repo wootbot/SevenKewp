@@ -687,9 +687,8 @@ void CHAssassin :: RunAI( void )
 
 	if (m_Activity == ACT_RUN || m_Activity == ACT_WALK)
 	{
-		static int iStep = 0;
-		iStep = ! iStep;
-		if (iStep)
+		m_iStep = ! m_iStep;
+		if (m_iStep)
 		{
 			int idx = RANDOM_LONG(0, 1) * 2 + RANDOM_LONG(0, g_footstepVariety - 1);
 			EMIT_SOUND(ENT(pev), CHAN_BODY, g_stepSoundsConcrete[idx], 0.5, ATTN_NORM);

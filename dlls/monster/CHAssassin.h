@@ -90,4 +90,5 @@ public:
 	int		m_iFrustration;
 
 	int		m_iShell;
+	int		m_iStep = 0; // footstep parity, per assassin (a static shared by all of them carried the previous map's parity into the next)
 };
