@@ -2270,10 +2270,11 @@ void READ_BYTES(uint8_t* bytes, int count) {
 	int longCount = count / 4;
 	int byteCount = count % 4;
 
-	int32_t* longPtr = (int32_t*)bytes;
+	// memcpy: the destination is a packed struct field, often at an odd address
+	// (unaligned word stores fault on CPUs like the PSP's)
 	for (int i = 0; i < longCount; i++) {
-		*longPtr = READ_LONG();
-		longPtr++;
+		int32_t v = READ_LONG();
+		memcpy(bytes + i * 4, &v, 4);
 	}
 
 	uint8_t* bytePtr = bytes + longCount * 4;
@@ -2351,12 +2352,11 @@ void wc_read_netmsg_struct(struct_desc_t& desc, void* dat) {
 					// read bit packed data out of the buffer
 					uint64_t val = packedFields & ((1ULL << packedField.bits) - 1ULL);
 
-					if (field.bits > 16)
-						*(uint32_t*)packedFieldDat = (uint32_t)val;
-					else if (field.bits > 8)
-						*(uint16_t*)packedFieldDat = (uint16_t)val;
-					else
-						*(uint8_t*)packedFieldDat = (uint8_t)val;
+					// store with the packed field's own size (not the size of the last field in the
+					// group, which can be wider: an unaligned store, fatal on CPUs like the PSP's)
+					int packedBytes = V_min(wc_get_field_bytes(packedField), 4);
+					uint32_t v32 = (uint32_t)val; // little-endian: the low bytes come first
+					memcpy(packedFieldDat, &v32, V_max(packedBytes, 1));
 
 					if (verbose) {
 						string fieldStr = wc_get_field_str(field, fieldDat);
