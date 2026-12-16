@@ -135,6 +135,9 @@ public:
 	int MsgFunc_HideWeapon( const char *pszName, int iSize, void *pbuf );
 
 	void SlotInput( int iSlot );
+#if XASH_PSP
+	int MenuDpad( int key );
+#endif
 	void _cdecl UserCmd_Slot1( void );
 	void _cdecl UserCmd_Slot2( void );
 	void _cdecl UserCmd_Slot3( void );

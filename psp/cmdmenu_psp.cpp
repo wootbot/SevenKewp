@@ -252,6 +252,10 @@ int TeamFortressViewport::KeyInput( int down, int keynum, const char *pszCurrent
 		return 0;
 	}
 
+	// the open weapon menu takes the d-pad
+	if( !g_open && down && gHUD.m_Ammo.MenuDpad( keynum ))
+		return 0;
+
 	if( !g_open )
 		return 1;
 

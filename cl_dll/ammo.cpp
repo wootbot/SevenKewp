@@ -33,6 +33,9 @@
 #include "shared_util.h"
 #include "triangleapi.h"
 #include "HashMap.h"
+#if XASH_PSP
+#include "keydefs.h"
+#endif
 
 CustomWeaponParams* GetCustomWeaponParams(int id);
 void GetCurrentCustomWeaponAccuracy(int id, float& accuracyX, float& accuracyY, float& accuracyX2, float& accuracyY2, bool& dynamicAccuracy);
@@ -1095,6 +1098,57 @@ void CHudAmmo::UserCmd_NextWeapon(void)
 
 	gpActiveSel = NULL;
 }
+
+#if XASH_PSP
+/*
+the weapon menu is open (invnext, d-pad right): the d-pad picks from it, left and
+right a slot, up and down in the slot, both wrapping. Attack selects as usual and
+the d-pad does what it's bound to again. Returns 1 when it took the key
+*/
+int CHudAmmo::MenuDpad( int key )
+{
+	if( key != K_UPARROW && key != K_DOWNARROW && key != K_LEFTARROW && key != K_RIGHTARROW )
+		return 0;
+
+	if( !gpActiveSel || gHUD.m_fPlayerDead || ( gHUD.m_iHideHUDDisplay & ( HIDEHUD_WEAPONS | HIDEHUD_ALL )))
+		return 0;
+
+	WEAPON *cur = gpActiveSel != (WEAPON *)1 ? gpActiveSel : m_pWeapon;
+	const int slot = cur ? cur->iSlot : 0;
+	WEAPON *p = NULL;
+
+	if( key == K_LEFTARROW || key == K_RIGHTARROW )
+	{
+		const int dir = key == K_RIGHTARROW ? 1 : MAX_WEAPON_SLOTS - 1;
+
+		// the first weapon of the next slot that has one
+		for( int i = 1; i <= MAX_WEAPON_SLOTS && !p; i++ )
+			p = gWR.GetFirstPos(( slot + dir * i ) % MAX_WEAPON_SLOTS );
+	}
+	else
+	{
+		const int dir = key == K_DOWNARROW ? 1 : MAX_WEAPON_POSITIONS - 1;
+		const int pos = cur ? cur->iSlotPos : 0;
+
+		// the next weapon in this slot
+		for( int i = 1; i <= MAX_WEAPON_POSITIONS && !p; i++ )
+		{
+			WEAPON *wsp = gWR.GetWeaponSlot( slot, ( pos + dir * i ) % MAX_WEAPON_POSITIONS );
+
+			if( wsp && ( gWR.HasAmmo( wsp ) || ( wsp->iFlags & WEAPON_FLAGS_SELECTONEMPTY )))
+				p = wsp;
+		}
+	}
+
+	if( p && p != gpActiveSel )
+	{
+		gpActiveSel = p;
+		PlaySound( RemapFile( "common/wpn_moveselect.wav" ), 1 );
+	}
+
+	return 1;
+}
+#endif
 
 // Selects the previous item in the menu
 void CHudAmmo::UserCmd_PrevWeapon(void)
