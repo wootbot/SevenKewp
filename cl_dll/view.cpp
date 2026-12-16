@@ -1628,8 +1628,22 @@ void V_CalcSpectatorRefdef ( struct ref_params_s * pparams )
 
 
 
+#if XASH_PSP
+bool IsViewModelAkimbo();
+#endif
+
 void CL_DLLEXPORT V_CalcRefdef( struct ref_params_s *pparams )
 {
+#if XASH_PSP
+	// the PSP engine draws models with its own faster renderer, which doesn't know about the
+	// second, mirrored weapon of dual wielding: have it use ours while that one is out
+	static int s_clientViewModel = -1;
+	int wantClientViewModel = IsViewModelAkimbo() ? 1 : 0;
+	if (wantClientViewModel != s_clientViewModel) {
+		gEngfuncs.Cvar_SetValue("r_studio_client_viewmodel", wantClientViewModel);
+		s_clientViewModel = wantClientViewModel;
+	}
+#endif
 //	RecClCalcRefdef(pparams);
 
 	// intermission / finale rendering
