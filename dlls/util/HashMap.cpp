@@ -6,6 +6,9 @@
 
 #define HMAP_DEFAULT_STRING_POOL_SZ 64
 #define HMAP_MAX_STRING_POOL_SZ (1024*1024*16)
+// entries are kept aligned: their keys are read as uint32_t, and CPUs like the PSP's
+// fault on unaligned loads (a HashMap<uint16_t> had 10 byte entries)
+#define HMAP_ALIGN(x) (((x) + 7) & ~7)
 //#define PROFILE_MODE // uncomment to be able to print global hash table stats
 #define MAX_PRIME_DOUBLES 29
 
@@ -60,12 +63,12 @@ BaseHashMap::BaseHashMap(int valueSz) {
 	stringPoolSz = 0;
 	entryCount = 0;
 	delCount = 0;
-	this->entrySz = valueSz + sizeof(entry_header_t);
+	this->entrySz = HMAP_ALIGN(valueSz + sizeof(entry_header_t));
 	memset(&stats, 0, sizeof(hash_map_stats_t));
 }
 
 BaseHashMap::BaseHashMap(int valueSz, int maxEntries, uint32_t stringPoolSz) {
-	this->entrySz = valueSz + sizeof(entry_header_t);
+	this->entrySz = HMAP_ALIGN(valueSz + sizeof(entry_header_t));
 	init(maxEntries, stringPoolSz);
 }
 
@@ -109,7 +112,7 @@ void BaseHashMap::init(int newMaxEntries, uint32_t newStringPoolSz) {
 	entryCount = 0;
 	delCount = 0;
 	maxEntries = newMaxEntries;
-	stringPoolSz = newStringPoolSz;
+	stringPoolSz = HMAP_ALIGN(newStringPoolSz);
 
 	int dataSz = stringPoolSz + maxEntries * entrySz;
 
