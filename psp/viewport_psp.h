@@ -63,10 +63,12 @@ public:
 	bool isVisible( void );
 };
 
+void PSP_DrawCommandMenu( void ); // cmdmenu_psp.cpp
+
 class TeamFortressViewport
 {
 public:
-	int KeyInput( int down, int keynum, const char *pszCurrentBinding ) { return 1; }
+	int KeyInput( int down, int keynum, const char *pszCurrentBinding ); // cmdmenu_psp.cpp
 	void UpdateCursorState( void ) {}
 	bool AllowedToPrintText( void ) { return true; }
 	bool SlotInput( int iSlot ) { return false; }
@@ -80,10 +82,10 @@ public:
 
 	void ShowVGUIMenu( int iMenu );
 	void HideVGUIMenu( void ) {}
-	void ShowCommandMenu( CCommandMenu *menu ) {}
-	void InputSignalHideCommandMenu( void ) {}
-	void HideCommandMenu( void ) {}
-	void ReloadCommandMenu( void ) {}
+	void ShowCommandMenu( CCommandMenu *menu ); // cmdmenu_psp.cpp
+	void InputSignalHideCommandMenu( void );
+	void HideCommandMenu( void );
+	void ReloadCommandMenu( void );
 	void ToggleServerBrowser( void ) {}
 	void UpdateSpectatorPanel( void ) {}
 	bool IsRandomPC( void ) { return m_iRandomPC != 0; }

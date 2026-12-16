@@ -191,6 +191,10 @@ int CHud :: Redraw( float flTime, int intermission )
 		}
 	}
 
+#if NO_VGUI
+	PSP_DrawCommandMenu();
+#endif
+
 	// are we in demo mode? do we need to draw the logo in the top corner?
 	if (m_iLogo)
 	{

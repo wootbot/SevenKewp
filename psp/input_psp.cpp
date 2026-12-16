@@ -129,6 +129,13 @@ void IN_Move( float frametime, usercmd_t *cmd )
 	rel_yaw *= sens;
 	rel_pitch *= sens;
 
+	// the scoreboard is up: the stick scrolls it and doesn't turn the view
+	if( gHUD.m_Scoreboard.m_iShowscoresHeld )
+	{
+		gHUD.m_Scoreboard.m_flScroll += rel_pitch * 2.0f;
+		rel_yaw = rel_pitch = 0.0f;
+	}
+
 	viewangles[YAW] += rel_yaw;
 	if( fLadder )
 	{
@@ -136,7 +143,10 @@ void IN_Move( float frametime, usercmd_t *cmd )
 			viewangles[YAW] -= ac_sidemove * 5;
 		ac_sidemove = 0;
 	}
-	viewangles[PITCH] += rel_pitch;
+	if( gHUD.m_MOTD.m_bShow ) // the MOTD box is up: the stick scrolls it
+		gHUD.m_MOTD.scroll += rel_pitch;
+	else
+		viewangles[PITCH] += rel_pitch;
 
 	if( viewangles[PITCH] > cl_pitchdown->value )
 		viewangles[PITCH] = cl_pitchdown->value;

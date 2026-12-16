@@ -824,6 +824,11 @@ int CL_ButtonBits( int bResetState )
 
 	if ( in_attack.state & 3 )
 	{
+#if NO_VGUI
+		if (gHUD.m_MOTD.m_bShow) // firing closes the MOTD box (server info, briefing)
+			gHUD.m_MOTD.Reset();
+		else
+#endif
 		bits |= IN_ATTACK;
 	}
 	
