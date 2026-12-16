@@ -40,14 +40,18 @@
 #include "effects.h"
 #include "net_api.h"
 
+#if !XASH_PSP // no SDL on the PSP
 #include <SDL2/SDL_events.h>
 #include <SDL2/SDL_mouse.h>
 #include <SDL2/SDL_gamecontroller.h>
 #include <SDL2/SDL_syswm.h>
+#endif
 
 cl_enginefunc_t gEngfuncs;
 CHud gHUD;
+#if !NO_VGUI // vgui_psp.cpp has the PSP one
 TeamFortressViewport *gViewPort = NULL;
+#endif
 
 
 #include "particleman.h"
@@ -62,7 +66,9 @@ int g_connection_phase;
 int g_loadedSprites = 0;
 extern uint32_t g_latest_cmd_id;
 extern uint32_t g_cmd_timer;
+#if !XASH_PSP
 extern SDL_Window* g_sdl_window;
+#endif
 
 void CL_LoadParticleMan( void );
 void CL_UnloadParticleMan( void );
@@ -181,7 +187,9 @@ int CL_DLLEXPORT Initialize( cl_enginefunc_t *pEnginefuncs, int iVersion )
 	EV_HookEvents();
 	CL_LoadParticleMan();
 
+#if !XASH_PSP
 	g_sdl_window = SDL_GetWindowFromID(1);
+#endif
 
 	init_weapon_custom_config_parser();
 
@@ -210,7 +218,9 @@ int CL_DLLEXPORT HUD_VidInit( void )
 //	RecClHudVidInit();
 	gHUD.VidInit();
 
+#if !NO_VGUI
 	VGui_Startup();
+#endif
 
 	is_steam_legacy_engine = CVAR_GET_PTR("sv_allow_shaders") == NULL;
 	is_software_renderer = CVAR_GET_PTR("gl_fog") == NULL;
@@ -238,7 +248,9 @@ void CL_DLLEXPORT HUD_Init( void )
 //	RecClHudInit();
 	InitInput();
 	gHUD.Init();
+#if !NO_VGUI
 	Scheme_Init();
+#endif
 }
 
 
@@ -322,7 +334,9 @@ void CL_DLLEXPORT HUD_Frame( double time )
 
 	ServersThink( time );
 
+#if !NO_VGUI
 	GetClientVoiceMgr()->Frame(time);
+#endif
 
 	if (mouse_uncenter_phase == 2) {
 		SaveMouseUndoPos();
@@ -357,7 +371,11 @@ void CL_DLLEXPORT HUD_Frame( double time )
 	PredictBodySplash();
 	FlashlightEffect();
 
+#if XASH_PSP
+	gHUD.m_windowFocused = true;
+#else
 	gHUD.m_windowFocused = g_sdl_window == SDL_GetMouseFocus();
+#endif
 
 	gHUD.m_frameCount++;
 }
@@ -375,7 +393,9 @@ void CL_DLLEXPORT HUD_VoiceStatus(int entindex, qboolean bTalking)
 {
 ////	RecClVoiceStatus(entindex, bTalking);
 
+#if !NO_VGUI
 	GetClientVoiceMgr()->UpdateSpeakerStatus(entindex, bTalking);
+#endif
 }
 
 /*
@@ -495,6 +515,7 @@ extern "C" void CL_DLLEXPORT F(void *pv)
 //-----------------------------------------------------------------------------
 // Purpose: Exports functions that are used by the gameUI for UI dialogs
 //-----------------------------------------------------------------------------
+#if !XASH_PSP // no CreateInterface (interface.cpp) and no VGUI voice manager on the PSP
 class CClientExports : public IGameClientExports
 {
 public:
@@ -534,3 +555,4 @@ public:
 };
 
 EXPOSE_SINGLE_INTERFACE(CClientExports, IGameClientExports, GAMECLIENTEXPORTS_INTERFACE_VERSION);
+#endif

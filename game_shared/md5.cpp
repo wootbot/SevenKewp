@@ -1,4 +1,6 @@
-#ifdef FREEBSD
+#if defined(XASH_PSP)
+// little endian, newlib has no <endian.h>
+#elif defined(FREEBSD)
 # include <machine/endian.h>
 #elif defined(LINUX)
 # include <endian.h>

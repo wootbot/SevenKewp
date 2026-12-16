@@ -152,6 +152,19 @@ struct WeaponCustomAmmoInfo {
 	uint32_t dropAmt;		// amount of ammo to drop
 };
 
+#if XASH_PSP
+// The PSP keeps the events of all custom weapons in one pool (custom_weapon.cpp): room for
+// MAX_WC_EVENTS in each of the 64 weapon slots took 1 MB. reserve() before writing events;
+// an index past what was reserved reads an empty event.
+struct WcEventList {
+	WepEvt* p;
+	int cap;
+
+	WepEvt& operator[](int i);
+	bool reserve(int n); // room for n events, false when the pool is full
+};
+#endif
+
 struct CustomWeaponParams {
 	uint32_t flags; // FL_WC_WEP_*
 	uint16_t maxClip; // TODO: Remove in next client update (redundant)
@@ -193,7 +206,11 @@ struct CustomWeaponParams {
 	int32_t weight;				// importance for auto weapon selection
 
 	uint8_t numEvents;
+#if XASH_PSP
+	WcEventList events;
+#else
 	WepEvt events[MAX_WC_EVENTS];
+#endif
 };
 
 struct CustomAmmoParams {

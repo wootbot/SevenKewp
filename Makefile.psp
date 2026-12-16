@@ -1,0 +1,22 @@
+# SevenKewp client for the PSP (Xash3D FWGS PSP port), built with pspdev:
+#   make -f Makefile.psp
+# Output: build/client/client.prx (install as valve/cl_dlls/sevenkewp_psp_mipsel.prx)
+
+export SRC_DIR    = .
+export DST_DIR    = build
+export CLIENT_LIB = client
+export PSP_DIR    = psp
+
+export BUILD_PRX      = 1
+export PSP_FW_VERSION = 660
+export USE_NEWLIB_LIBC = 1
+
+.PHONY: all client clean
+
+all: client
+
+client:
+	@$(MAKE) -f $(SRC_DIR)/$(PSP_DIR)/Makefile.client.psp --no-print-directory
+
+clean:
+	@rm -rf $(DST_DIR)

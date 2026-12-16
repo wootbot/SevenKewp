@@ -1,0 +1,172 @@
+# the SevenKewp client as a PSP PRX (sources from cl_dll/CMakeLists.txt, without VGUI,
+# the Win32/SDL input, the curl updater and the OpenGL calls)
+
+DST_DIR := $(DST_DIR)/$(CLIENT_LIB)
+TARGET   = $(DST_DIR)/$(CLIENT_LIB)
+
+SRC =
+# shared weapons, one unit like the CMake build (cl_dll/CMakeLists.txt write_wep_source_file)
+SRC += $(PSP_DIR)/weapons_shared.cpp
+SRC += cl_dll/hl/hl_weapons.cpp
+SRC += cl_dll/com_weapons.cpp
+
+# HUD
+SRC += cl_dll/ammo.cpp
+SRC += cl_dll/ammo_secondary.cpp
+SRC += cl_dll/ammohistory.cpp
+SRC += cl_dll/battery.cpp
+SRC += cl_dll/death.cpp
+SRC += cl_dll/flashlight.cpp
+SRC += cl_dll/geiger.cpp
+SRC += cl_dll/health.cpp
+SRC += cl_dll/hud.cpp
+SRC += cl_dll/hud_conprint.cpp
+SRC += cl_dll/hud_bench.cpp
+#SRC += cl_dll/hud_benchtrace.cpp # traceroute threads
+SRC += cl_dll/hud_msg.cpp
+SRC += cl_dll/hud_redraw.cpp
+SRC += cl_dll/hud_spectator.cpp
+SRC += cl_dll/hud_update.cpp
+SRC += cl_dll/hud_nametags.cpp
+SRC += cl_dll/hud_debug.cpp
+SRC += cl_dll/hud_entstatus.cpp
+SRC += cl_dll/hud_sprites.cpp
+SRC += cl_dll/menu.cpp
+SRC += cl_dll/message.cpp
+SRC += cl_dll/saytext.cpp
+SRC += cl_dll/clientstats.cpp
+SRC += cl_dll/status_icons.cpp
+SRC += cl_dll/statusbar.cpp
+SRC += cl_dll/text_message.cpp
+SRC += cl_dll/train.cpp
+SRC += cl_dll/fog.cpp
+# no VGUI: a stand-in viewport, the HUD scoreboard and MOTD of hlsdk-portable
+SRC += $(PSP_DIR)/scoreboard_psp.cpp
+SRC += $(PSP_DIR)/motd_psp.cpp
+SRC += $(PSP_DIR)/vgui_psp.cpp
+SRC += $(PSP_DIR)/sysmodule_psp.cpp
+
+# input
+SRC += cl_dll/in_camera.cpp
+SRC += cl_dll/input.cpp
+SRC += $(PSP_DIR)/input_psp.cpp
+
+# util
+SRC += cl_dll/cdll_int.cpp
+SRC += cl_dll/interpolation.cpp
+SRC += cl_dll/engine_pv.cpp
+SRC += cl_dll/util.cpp
+SRC += dlls/util/HashMap.cpp
+SRC += dlls/util/StringPool.cpp
+SRC += common/parsemsg.cpp
+SRC += pm_shared/pm_debug.cpp
+SRC += pm_shared/pm_math.cpp
+SRC += pm_shared/pm_shared.cpp
+#SRC += public/interface.cpp # dlopen, for VGUI
+SRC += game_shared/shared_util.cpp
+SRC += game_shared/prediction_files.cpp
+SRC += game_shared/md5.cpp
+SRC += game_shared/mstream.cpp
+SRC += game_shared/miniz.c
+
+# game
+SRC += cl_dll/ev_hldm.cpp
+SRC += cl_dll/demo.cpp
+SRC += cl_dll/events.cpp
+SRC += cl_dll/effects.cpp
+SRC += cl_dll/view.cpp
+
+# render
+SRC += cl_dll/GameStudioModelRenderer.cpp
+SRC += cl_dll/studio_util.cpp
+SRC += cl_dll/StudioModelRenderer.cpp
+SRC += cl_dll/tri.cpp
+
+# entities
+SRC += cl_dll/entity.cpp
+SRC += cl_dll/ev_common.cpp
+SRC += cl_dll/hl/hl_events.cpp
+SRC += cl_dll/hl/hl_baseentity.cpp
+SRC += cl_dll/hl/hl_objects.cpp
+
+BEGIN_SRC = \
+$(PSP_DIR)/crtbegin.c \
+$(PSP_DIR)/expbegin.c
+
+END_SRC = \
+$(PSP_DIR)/client_psp.c \
+$(PSP_DIR)/exports.c \
+$(PSP_DIR)/expend.c \
+$(PSP_DIR)/crtend.c
+
+SRC := $(BEGIN_SRC) $(SRC) $(END_SRC)
+SRC := $(addprefix $(DST_DIR)/,$(SRC))
+OBJS += $(patsubst %.c, %.o, $(patsubst %.cpp, %.o, $(SRC)))
+
+INCDIR = $(SRC_DIR)/$(PSP_DIR) \
+         $(SRC_DIR)/common \
+         $(SRC_DIR)/engine \
+         $(SRC_DIR)/game_shared \
+         $(SRC_DIR)/pm_shared \
+         $(SRC_DIR)/public \
+         $(SRC_DIR)/dlls/env \
+         $(SRC_DIR)/dlls/func \
+         $(SRC_DIR)/dlls/triggers \
+         $(SRC_DIR)/dlls/monster \
+         $(SRC_DIR)/dlls/item \
+         $(SRC_DIR)/dlls/path \
+         $(SRC_DIR)/dlls/weapon \
+         $(SRC_DIR)/dlls/net \
+         $(SRC_DIR)/dlls/hooks \
+         $(SRC_DIR)/dlls/util \
+         $(SRC_DIR)/dlls/game \
+         $(SRC_DIR)/dlls/player \
+         $(SRC_DIR)/dlls \
+         $(SRC_DIR)/external/rapidjson/include \
+         $(SRC_DIR)/utils/vgui/include \
+         $(SRC_DIR)/cl_dll
+
+LIBS    = -lstdc++ -lm
+
+DEFINES = -Dstricmp=strcasecmp -Dstrnicmp=strncasecmp -D_snprintf=snprintf \
+	-D_vsnprintf=vsnprintf -DCLIENT_DLL -DCLIENT_WEAPONS -DHL_DLL -DLINUX -DXASH_PSP=1 -DNO_VGUI=1
+# PSP: no double FPU, float math everywhere (as in hlsdk-portable psp-hl)
+CFLAGS  = -G0 -g -O2 -fsingle-precision-constant -ffunction-sections -fdata-sections
+
+CFLAGS  += $(DEFINES)
+CXXFLAGS = $(CFLAGS) -std=gnu++17 -Wno-invalid-offsetof -fno-rtti -fno-exceptions
+ASFLAGS  = $(CFLAGS)
+# drops the unused libstdc++ (iostream, locales): the export table survives through the
+# retain attribute in pspexp.h
+LDFLAGS += -Wl,--gc-sections
+
+all: $(OBJS)
+
+$(DST_DIR)/%.o: $(SRC_DIR)/%.c
+	@echo $(notdir $<)
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) -std=gnu11 -c $< -o $@
+
+$(DST_DIR)/%.o: $(SRC_DIR)/%.cpp
+	@echo $(notdir $<)
+	@mkdir -p $(dir $@)
+	@$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(DST_DIR)/$(PSP_DIR)/crtbegin.o: $(SRC_DIR)/$(PSP_DIR)/crtstuff.c
+	@mkdir -p $(dir $@)
+	@$(CC) -O0 -DCRT_BEGIN -c $< -o $@
+
+$(DST_DIR)/$(PSP_DIR)/crtend.o: $(SRC_DIR)/$(PSP_DIR)/crtstuff.c
+	@mkdir -p $(dir $@)
+	@$(CC) -O0 -DCRT_END -c $< -o $@
+
+$(DST_DIR)/$(PSP_DIR)/expbegin.o: $(SRC_DIR)/$(PSP_DIR)/pspexp.c
+	@mkdir -p $(dir $@)
+	@$(CC) -O0 -DPSPEXP_BEGIN -c $< -o $@
+
+$(DST_DIR)/$(PSP_DIR)/expend.o: $(SRC_DIR)/$(PSP_DIR)/pspexp.c
+	@mkdir -p $(dir $@)
+	@$(CC) -O0 -DPSPEXP_END -c $< -o $@
+
+PSPSDK ?= $(shell psp-config --pspsdk-path)
+include $(PSPSDK)/lib/build_prx.mak

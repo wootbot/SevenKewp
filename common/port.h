@@ -95,7 +95,9 @@ typedef struct RECT_s
 #endif
 
 #ifdef __cplusplus
+#if !XASH_PSP // newlib has no ioctl
 inline int		ioctlsocket( int d, int cmd, uint32 *argp )	{ return ioctl( d, cmd, argp ); }
+#endif
 inline int		closesocket( int fd )								{ return close( fd ); }
 inline char *	GetCurrentDirectory( size_t size, char * buf )		{ return getcwd( buf, size ); }
 inline int		WSAGetLastError()									{ return errno; }

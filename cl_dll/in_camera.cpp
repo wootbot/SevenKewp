@@ -57,7 +57,11 @@ bool IN_InvertMouse();
 void SDL_GetCursorPos( POINT *p )
 {
 //	gEngfuncs.GetMousePosition( (int *)&p->x, (int *)&p->y );
+#if XASH_PSP // no mouse
+	p->x = p->y = 0;
+#else
 	SDL_GetMouseState( (int *)&p->x, (int *)&p->y );
+#endif
 }
 
 void CL_DLLEXPORT CAM_Think( void )
@@ -80,6 +84,9 @@ void CL_DLLEXPORT CAM_Think( void )
 			g_camAdjustState = 1;
 		}
 
+#if XASH_PSP // no mouse: the camera isn't dragged
+		int camDeltaX = 0, camDeltaY = 0;
+#else
 		//get windows cursor position
 		int mx, my, winX, winY;
 		SDL_GetMouseState(&mx, &my);
@@ -101,6 +108,7 @@ void CL_DLLEXPORT CAM_Think( void )
 			}
 		}
 #endif
+#endif // XASH_PSP
 
 		if (IN_InvertMouse())
 			camDeltaY *= -1;

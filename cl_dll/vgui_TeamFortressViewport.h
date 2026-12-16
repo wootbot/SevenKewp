@@ -2,6 +2,10 @@
 #ifndef TEAMFORTRESSVIEWPORT_H
 #define TEAMFORTRESSVIEWPORT_H
 
+#if NO_VGUI
+#include "viewport_psp.h"
+#else
+
 #include<VGUI_Panel.h>
 #include<VGUI_Frame.h>
 #include<VGUI_TextPanel.h>
@@ -1716,4 +1720,5 @@ public:
 	}
 };
 
+#endif // NO_VGUI
 #endif

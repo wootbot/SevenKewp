@@ -93,6 +93,9 @@ struct HUDLIST {
 //
 #include "voice_status.h" // base voice handling class
 #include "hud_spectator.h"
+#if NO_VGUI
+#include "hud_psp.h" // the HUD scoreboard and MOTD
+#endif
 
 
 //
@@ -818,6 +821,10 @@ public:
 	CHudNametags	m_Nametags;
 	CHudDebug		m_Debug;
 	CHudConPrint	m_HudConPrint;
+#if NO_VGUI
+	CHudScoreboard	m_Scoreboard;
+	CHudMOTD	m_MOTD;
+#endif
 	CHudEntStatus	m_HudEntStatus;
 	CHudSprites		m_HudSprites;
 

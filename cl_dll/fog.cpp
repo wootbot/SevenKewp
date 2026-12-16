@@ -38,10 +38,13 @@ void CFog::SetupFog() {
 	if (!enabled)
 	{
 		gEngfuncs.pTriAPI->Fog(Vector(0, 0, 0), 0, 0, FALSE);
+#if !XASH_PSP // no OpenGL: the engine's TriAPI fog only
 		glDisable(GL_FOG);
+#endif
 		return;
 	}
 
+#if !XASH_PSP
 	glEnable(GL_FOG);
 	glFogi(GL_FOG_MODE, GL_LINEAR);
 	glFogf(GL_FOG_DENSITY, 0.5);
@@ -49,6 +52,7 @@ void CFog::SetupFog() {
 	glFogfv(GL_FOG_COLOR, color);
 	glFogf(GL_FOG_START, startDist);
 	glFogf(GL_FOG_END, endDist);
+#endif
 
 	Vector engineColor = is_xash3d_engine ? color * 255 : color;
 

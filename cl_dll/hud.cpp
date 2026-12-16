@@ -31,7 +31,9 @@
 
 #include "demo.h"
 #include "demo_api.h"
+#if !NO_VGUI
 #include "vgui_ScorePanel.h"
+#endif
 #include "engine_pv.h"
 
 void PM_InitTextureTypes();
@@ -430,7 +432,12 @@ void CHud :: Init( void )
 	m_HudConPrint.Init();
 	m_HudEntStatus.Init();
 	m_HudSprites.Init();
+#if NO_VGUI
+	m_Scoreboard.Init();
+	m_MOTD.Init();
+#else
 	GetClientVoiceMgr()->Init(&g_VoiceStatusHelper, (vgui::Panel**)&gViewPort);
+#endif
 
 	m_Menu.Init();
 	
@@ -517,7 +524,12 @@ void CHud :: VidInit( void )
 	EngineClientCmd("bind 9 slot9\n");
 	EngineClientCmd("bind 0 slot10\n");
 
+#if NO_VGUI
+	m_Scoreboard.VidInit();
+	m_MOTD.VidInit();
+#else
 	GetClientVoiceMgr()->VidInit();
+#endif
 	m_Fog.VidInit();
 	m_HudConPrint.VidInit();
 	m_HudEntStatus.VidInit();

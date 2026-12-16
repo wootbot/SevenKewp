@@ -561,7 +561,9 @@ template <> const char* HashMap<long>::str(void* value) { return UTIL_VarArgs("%
 template <> const char* HashMap<uint8_t>::str(void* value) { return UTIL_VarArgs("%u", *(uint8_t*)value); }
 template <> const char* HashMap<uint16_t>::str(void* value) { return UTIL_VarArgs("%u", *(uint16_t*)value); }
 template <> const char* HashMap<uint32_t>::str(void* value) { return UTIL_VarArgs("%u", *(uint32_t*)value); }
+#if !XASH_PSP // newlib: uint32_t is unsigned long
 template <> const char* HashMap<unsigned long>::str(void* value) { return UTIL_VarArgs("%u", *(unsigned long*)value); }
+#endif
 template <> const char* HashMap<int64_t>::str(void* value) { return UTIL_VarArgs("%ll", *(int64_t*)value); }
 template <> const char* HashMap<uint64_t>::str(void* value) { return UTIL_VarArgs("%llu", *(uint64_t*)value); }
 template <> const char* HashMap<float>::str(void* value) { return UTIL_VarArgs("%f", *(float*)value); }

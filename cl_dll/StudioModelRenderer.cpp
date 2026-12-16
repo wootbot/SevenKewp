@@ -1911,7 +1911,9 @@ void CStudioModelRenderer::StudioRenderFinal(bool mirrored)
 				m_pCurrentEntity->trivial_accept = 0;
 			}
 			if (mirrored) {
+#if !XASH_PSP // no OpenGL
 				glDisable(GL_CULL_FACE);
+#endif
 
 				if (is_xash3d_engine)
 					gEngfuncs.pTriAPI->CullFace(TRI_NONE);

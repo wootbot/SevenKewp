@@ -1698,6 +1698,10 @@ void wc_parse_event(const char* path, CustomWeaponParams& params, SettingsGroup&
 	}
 	}
 
+#if XASH_PSP
+	if (!params.events.reserve(params.numEvents + 1))
+		return;
+#endif
 	params.events[params.numEvents++] = evt;
 }
 
@@ -2625,6 +2629,12 @@ int UTIL_ReadCustomWeaponPredictionEventData(const char* pszName, int iSize, voi
 	if (parms.numEvents >= MAX_WC_EVENTS) {
 		return 0;
 	}
+#if XASH_PSP
+	if (!parms.events.reserve(parms.numEvents)) {
+		parms.numEvents = 0;
+		return 0;
+	}
+#endif
 
 	for (int i = 0; i < parms.numEvents; i++) {
 		uint16_t packedHeader = READ_SHORT();
@@ -2788,3 +2798,40 @@ void UTIL_AutoReloadWeaponConfigs(bool enabled) {
 	}
 #endif
 }
+#if XASH_PSP
+// the custom weapon events of all weapons (see WcEventList in custom_weapon.h)
+#define WC_EVENT_POOL 512
+static WepEvt g_wcEventPool[WC_EVENT_POOL];
+static int g_wcEventPoolUsed;
+static WepEvt g_wcNoEvent;
+
+WepEvt& WcEventList::operator[](int i) {
+	if (!p || i < 0 || i >= cap) {
+		memset(&g_wcNoEvent, 0, sizeof(g_wcNoEvent));
+		return g_wcNoEvent;
+	}
+	return p[i];
+}
+
+bool WcEventList::reserve(int n) {
+	if (p && n <= cap)
+		return true;
+
+	// grow: a new block at the end of the pool (the old one is lost until the game restarts,
+	// the server sends the same weapons again on each map)
+	int want = V_max(n, 4);
+	if (g_wcEventPoolUsed + want > WC_EVENT_POOL) {
+		PRINTF("Custom weapon event pool full (%d events), events dropped\n", WC_EVENT_POOL);
+		return false;
+	}
+
+	WepEvt* block = &g_wcEventPool[g_wcEventPoolUsed];
+	g_wcEventPoolUsed += want;
+	memset(block, 0, sizeof(WepEvt) * want);
+	if (p && cap)
+		memcpy(block, p, sizeof(WepEvt) * cap);
+	p = block;
+	cap = want;
+	return true;
+}
+#endif

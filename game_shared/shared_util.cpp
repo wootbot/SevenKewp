@@ -5,7 +5,9 @@
 #include <rapidjson/writer.h>
 #include <rapidjson/stringbuffer.h>
 #include <chrono>
+#if !XASH_PSP // the PSP reads with stdio: iostreams pull ~400 KB of locale code into the client
 #include <fstream>
+#endif
 #include <algorithm>
 #include "HashMap.h"
 
@@ -43,9 +45,13 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if !XASH_PSP // no dlopen on the PSP
 #include <dlfcn.h>
-#define GetCurrentDir getcwd
 #define GetProcAddress dlsym
+#else
+#define GetProcAddress( lib, name ) NULL
+#endif
+#define GetCurrentDir getcwd
 #define HMODULE void*
 #endif
 
@@ -595,9 +601,15 @@ custom_muzzle_flash_t loadCustomMuzzleFlash(const char* path) {
 	memset(&flash, 0, sizeof(custom_muzzle_flash_t));
 
 	std::string fpath = getGameFilePath((std::string("events/") + path).c_str());
+#if XASH_PSP
+	FILE* infile = fpath.empty() ? NULL : fopen(fpath.c_str(), "r");
+
+	if (!infile) {
+#else
 	std::ifstream infile(fpath);
 
 	if (fpath.empty() || !infile.is_open()) {
+#endif
 #ifdef CLIENT_DLL
 		PRINTF("Failed to load custom muzzle flash file: %s\n", path);
 #else
@@ -609,8 +621,17 @@ custom_muzzle_flash_t loadCustomMuzzleFlash(const char* path) {
 	}
 
 	std::string line;
+#if XASH_PSP
+	char lineBuf[512];
+	while (fgets(lineBuf, sizeof(lineBuf), infile))
+	{
+		line = lineBuf;
+		while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
+			line.pop_back();
+#else
 	while (std::getline(infile, line))
 	{
+#endif
 		std::string paths[2];
 
 		int comments = line.find("//");
@@ -669,6 +690,9 @@ custom_muzzle_flash_t loadCustomMuzzleFlash(const char* path) {
 			flash.z = atof(parts[3].c_str());
 		}
 	}
+#if XASH_PSP
+	fclose(infile);
+#endif
 
 #ifdef CLIENT_DLL
 	PRINTF("Loaded custom muzzle flash: %s\n", path);

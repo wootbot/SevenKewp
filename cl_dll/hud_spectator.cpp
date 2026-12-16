@@ -10,7 +10,9 @@
 #include "cl_entity.h"
 #include "triangleapi.h"
 #include "vgui_TeamFortressViewport.h"
+#if !NO_VGUI
 #include "vgui_SpectatorPanel.h"
+#endif
 #include "hltv.h"
 
 #include "pm_shared.h"

@@ -185,6 +185,10 @@ void CWeaponCustom::AddEvent(WepEvt evt) {
 		ALERT(at_error, "Exceeded max custom weapon events for %s\n", STRING(pev->classname));
 		return;
 	}
+#if XASH_PSP
+	if (!params.events.reserve(params.numEvents + 1))
+		return;
+#endif
 
 	params.events[params.numEvents++] = evt;
 }

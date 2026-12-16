@@ -315,7 +315,9 @@ void CL_DLLEXPORT HUD_CreateEntities( void )
 	// Add in any game specific objects
 	Game_AddObjects();
 
+#if !NO_VGUI
 	GetClientVoiceMgr()->CreateEntities();
+#endif
 }
 
 #if defined( _TFC )
