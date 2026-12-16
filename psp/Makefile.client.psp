@@ -137,7 +137,8 @@ CFLAGS  = -G0 -g -O2 -fsingle-precision-constant -ffunction-sections -fdata-sect
 CFLAGS  += $(DEFINES)
 # dependency files: header (and #included .cpp) changes rebuild their objects
 CFLAGS  += -MMD -MP
-CXXFLAGS = $(CFLAGS) -std=gnu++17 -Wno-invalid-offsetof -fno-rtti -fno-exceptions
+# float overloads of sin, cos... in the global namespace (psp/fmath_psp.h)
+CXXFLAGS = $(CFLAGS) -std=gnu++17 -Wno-invalid-offsetof -fno-rtti -fno-exceptions -include $(SRC_DIR)/$(PSP_DIR)/fmath_psp.h
 ASFLAGS  = $(CFLAGS)
 # drops the unused libstdc++ (iostream, locales): the export table survives through the
 # retain attribute in pspexp.h
