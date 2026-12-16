@@ -629,7 +629,17 @@ void CHud::LoadHudSprites(void) {
 	}
 }
 
+static char g_pendingHudFile[256];
+static bool g_hudReplacePending;
+
 void CHud::ReplaceHudSprites(const char* fpath) {
+	if (!m_pSpriteList) {
+		// the server can send the replacement list before WorldInit loaded hud.txt: apply it there
+		strncpy(g_pendingHudFile, fpath ? fpath : "", sizeof(g_pendingHudFile) - 1);
+		g_hudReplacePending = true;
+		return;
+	}
+
 	int numSprites = 0;
 	client_sprite_t* sprList = fpath && fpath[0] ? SPR_GetList(fpath, &numSprites) : NULL;
 
@@ -740,6 +750,10 @@ void CHud::WorldInit(void) {
 	if (!IsCompatibleSevenKewpServer()) {
 		ReplaceHudSprites(NULL); // a replacement path won't be coming. Finish loading HUD sprites now.
 	}
+	else if (g_hudReplacePending) {
+		ReplaceHudSprites(g_pendingHudFile); // the replacement path came before the world was loaded
+	}
+	g_hudReplacePending = false;
 
 	PM_InitTextureTypes();
 
