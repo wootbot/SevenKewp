@@ -1266,6 +1266,14 @@ int wc_get_field_bytes(field_desc_t& field) {
 	}
 }
 
+// the fields are in packed structs, often at odd addresses: load them byte-wise
+// (unaligned loads fault on CPUs like the PSP's)
+template<class T> static T wc_load(const uint8_t* dat, int idx = 0) {
+	T v;
+	memcpy(&v, dat + idx * sizeof(T), sizeof(T));
+	return v;
+}
+
 std::string wc_get_field_str(field_desc_t& field, uint8_t* dat) {
 	switch (field.type) {
 	case WC_PARAM_UINT8:
@@ -1284,31 +1292,29 @@ std::string wc_get_field_str(field_desc_t& field, uint8_t* dat) {
 	case WC_PARAM_MODEL_INDEX:
 	case WC_PARAM_TIME:
 	case WC_PARAM_UINT16_PERCENT:
-		return UTIL_VarArgs("%d", (int)(*(uint16_t*)dat));
+		return UTIL_VarArgs("%d", (int)wc_load<uint16_t>(dat));
 	case WC_PARAM_VECTOR_INT8:
 		return UTIL_VarArgs("(%d %d %d)", (int)((int8_t*)dat)[0], (int)((int8_t*)dat)[1], (int)((int8_t*)dat)[2]);
 	case WC_PARAM_RGB:
 		return UTIL_VarArgs("(%d %d %d)", (int)dat[0], (int)dat[1], (int)dat[2]);
 	case WC_PARAM_UINT32:
 	case WC_PARAM_UINT32_FLAGS:
-		return UTIL_VarArgs("%u", *(uint32_t*)dat);
+		return UTIL_VarArgs("%u", wc_load<uint32_t>(dat));
 	case WC_PARAM_INT32:
-		return UTIL_VarArgs("%d", *(int*)dat);
+		return UTIL_VarArgs("%d", wc_load<int>(dat));
 	case WC_PARAM_FLOAT:
-		return UTIL_VarArgs("%f", *(float*)dat);
+		return UTIL_VarArgs("%f", wc_load<float>(dat));
 	case WC_PARAM_RGBA:
 		return UTIL_VarArgs("(%d %d %d %d)", (int)dat[0], (int)dat[1], (int)dat[2], (int)dat[3]);
 	case WC_PARAM_ACCURACY_UINT16_2X:
 	case WC_PARAM_ACCURACY_100_2X:
-		return UTIL_VarArgs("(%d %d)", (int)((uint16_t*)dat)[0], (int)((uint16_t*)dat)[1]);
+		return UTIL_VarArgs("(%d %d)", (int)wc_load<uint16_t>(dat), (int)wc_load<uint16_t>(dat, 1));
 	case WC_PARAM_VECTOR_FP_10_6: {
-		int16_t* v = (int16_t*)dat;
-		return UTIL_VarArgs("(%.2f %.2f %.2f)",
-			FP_10_6_TO_FLOAT(v[0]), FP_10_6_TO_FLOAT(v[1]), FP_10_6_TO_FLOAT(v[2]));
+		return UTIL_VarArgs("(%.2f %.2f %.2f)", FP_10_6_TO_FLOAT(wc_load<int16_t>(dat)),
+			FP_10_6_TO_FLOAT(wc_load<int16_t>(dat, 1)), FP_10_6_TO_FLOAT(wc_load<int16_t>(dat, 2)));
 	}
 	case WC_PARAM_VECTOR: {
-		float* v1 = (float*)dat;
-		return UTIL_VarArgs("(%f %f %f)", v1[0], v1[1], v1[2]);
+		return UTIL_VarArgs("(%f %f %f)", wc_load<float>(dat), wc_load<float>(dat, 1), wc_load<float>(dat, 2));
 	}
 	case WC_PARAM_UINT8_ARRAY_8: {
 		WepEvtArr8* arr = (WepEvtArr8*)dat;
@@ -1325,7 +1331,7 @@ std::string wc_get_field_str(field_desc_t& field, uint8_t* dat) {
 			(int)arr->arr[0], (int)arr->arr[1], (int)arr->arr[2], (int)arr->arr[3]);
 	}
 	case WC_PARAM_STRING:
-		return UTIL_VarArgs("'%s'", STRING(*(string_t*)dat));
+		return UTIL_VarArgs("'%s'", STRING(wc_load<string_t>(dat)));
 	default:
 		return "???";
 	}
