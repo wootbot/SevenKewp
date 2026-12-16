@@ -1133,7 +1133,14 @@ void CStudioModelRenderer::StudioMergeBones ( model_t *m_pSubModel )
 void CStudioModelRenderer::StudioPlayAkimboEvents() {
 	int seq;
 	float animTime;
-	float* lastEventFrame;
+	float* lastEventFrame = NULL;
+
+	// these were used uninitialized: writing through the stale pointer crashes on the PSP
+	GetAkimboViewModelState(m_pStudioHeader, seq, animTime, &lastEventFrame);
+
+	static float dummy;
+	if (!lastEventFrame)
+		lastEventFrame = &dummy;
 
 	// in case a state for the wrong model is selected
 	seq = V_clamp(seq, 0, m_pStudioHeader->numseq - 1);
