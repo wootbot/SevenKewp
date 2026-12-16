@@ -664,6 +664,10 @@ if active == 1 then we are 1) not playing back demos ( where our commands are ig
 2 ) we have finished signing on to server
 ================
 */
+#if XASH_PSP
+bool IsViewModelAkimbo();
+#endif
+
 void CL_DLLEXPORT CL_CreateMove ( float frametime, struct usercmd_s *cmd, int active )
 {	
 //	RecClCL_CreateMove(frametime, cmd, active);
@@ -739,6 +743,18 @@ void CL_DLLEXPORT CL_CreateMove ( float frametime, struct usercmd_s *cmd, int ac
 	// set button and flag bits
 	//
 	cmd->buttons = CL_ButtonBits( 1 );
+#if XASH_PSP
+	// dual weapons: +attack fires the left one, +attack2 the right one (mouse buttons on a PC). The
+	// PSP binds +attack to the right trigger: swap them so that it fires the right weapon
+	if (IsViewModelAkimbo()) {
+		int attack = cmd->buttons & (IN_ATTACK | IN_ATTACK2);
+		cmd->buttons &= ~(IN_ATTACK | IN_ATTACK2);
+		if (attack & IN_ATTACK)
+			cmd->buttons |= IN_ATTACK2;
+		if (attack & IN_ATTACK2)
+			cmd->buttons |= IN_ATTACK;
+	}
+#endif
 
 	// If they're in a modal dialog, ignore the attack button.
 #if !NO_VGUI
