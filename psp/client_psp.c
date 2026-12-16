@@ -17,7 +17,7 @@ GNU General Public License for more details.
 #include "pspexp.h"
 
 PSP_MODULE_INFO( "sevenkewp_client", 0, 1, 1 );
-PSP_HEAP_SIZE_KB( 128 );
+PSP_HEAP_SIZE_KB( 256 ); // peak use ~90 KB in game (weapon configs, HUD lists)
 PSP_NO_CREATE_MAIN_THREAD();
 
 void __do_global_dtors( void );

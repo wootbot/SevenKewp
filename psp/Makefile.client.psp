@@ -44,6 +44,7 @@ SRC += cl_dll/fog.cpp
 SRC += $(PSP_DIR)/scoreboard_psp.cpp
 SRC += $(PSP_DIR)/motd_psp.cpp
 SRC += $(PSP_DIR)/vgui_psp.cpp
+SRC += $(PSP_DIR)/cmdmenu_psp.cpp
 SRC += $(PSP_DIR)/sysmodule_psp.cpp
 
 # input
@@ -134,6 +135,8 @@ DEFINES = -Dstricmp=strcasecmp -Dstrnicmp=strncasecmp -D_snprintf=snprintf \
 CFLAGS  = -G0 -g -O2 -fsingle-precision-constant -ffunction-sections -fdata-sections
 
 CFLAGS  += $(DEFINES)
+# dependency files: header (and #included .cpp) changes rebuild their objects
+CFLAGS  += -MMD -MP
 CXXFLAGS = $(CFLAGS) -std=gnu++17 -Wno-invalid-offsetof -fno-rtti -fno-exceptions
 ASFLAGS  = $(CFLAGS)
 # drops the unused libstdc++ (iostream, locales): the export table survives through the
@@ -170,3 +173,5 @@ $(DST_DIR)/$(PSP_DIR)/expend.o: $(SRC_DIR)/$(PSP_DIR)/pspexp.c
 
 PSPSDK ?= $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build_prx.mak
+
+-include $(OBJS:.o=.d)
