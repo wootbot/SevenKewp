@@ -66,6 +66,15 @@ extern cvar_t	*chase_active;
 extern cvar_t	*scr_ofsx, *scr_ofsy, *scr_ofsz;
 extern cvar_t	*cl_vsmoothing;
 
+#if XASH_PSP
+// while dead the stick turns only these (psp/input_psp.cpp), not the angles sent to the
+// server: look around with them, like hlsdk-portable's view.cpp
+extern Vector dead_viewangles;
+#define V_LOOKANGLES( pparams ) ( ( pparams )->health <= 0 ? (float *)dead_viewangles : ( pparams )->cl_viewangles )
+#else
+#define V_LOOKANGLES( pparams ) ( ( pparams )->cl_viewangles )
+#endif
+
 #define	CAM_MODE_RELAX		1
 #define CAM_MODE_FOCUS		2
 
@@ -526,7 +535,7 @@ void V_CalcNormalRefdef ( struct ref_params_s *pparams )
 	pparams->vieworg[2] += ( bob );
 	VectorAdd( pparams->vieworg, pparams->viewheight, pparams->vieworg );
 
-	VectorCopy ( pparams->cl_viewangles, pparams->viewangles );
+	VectorCopy ( V_LOOKANGLES( pparams ), pparams->viewangles );
 
 	gEngfuncs.V_CalcShake();
 	gEngfuncs.V_ApplyShake( pparams->vieworg, pparams->viewangles, 1.0 );
@@ -605,7 +614,7 @@ void V_CalcNormalRefdef ( struct ref_params_s *pparams )
 	V_AddIdle ( pparams );
 
 	// offsets
-	VectorCopy( pparams->cl_viewangles, angles );
+	VectorCopy( V_LOOKANGLES( pparams ), angles );
 
 	AngleVectors ( angles, pparams->forward, pparams->right, pparams->up );
 
@@ -639,7 +648,7 @@ void V_CalcNormalRefdef ( struct ref_params_s *pparams )
 	}
 	
 	// Give gun our viewangles
-	VectorCopy ( pparams->cl_viewangles, view->angles );
+	VectorCopy ( V_LOOKANGLES( pparams ), view->angles );
 	
 	// set up gun position
 	V_CalcGunAngle ( pparams );
