@@ -876,8 +876,19 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	CBasePlayerWeapon *pCurrent;
 	weapon_data_t nulldata, *pfrom, *pto;
 	static int lasthealth;
+#if XASH_PSP
+	bool lastSkipped = false;
+	CBasePlayerWeapon *lastCurrent = NULL;
+#endif
 
 	memset( &nulldata, 0, sizeof( nulldata ) );
+#if XASH_PSP
+	// 6 KB for every predicted command, ~10 a frame: only for the cl_debug HUD
+	static cvar_t* cl_debug_cvar;
+	if (!cl_debug_cvar)
+		cl_debug_cvar = gEngfuncs.pfnGetCvarPointer("cl_debug");
+	if (cl_debug_cvar && cl_debug_cvar->value > 0)
+#endif
 	memcpy(&g_prediction_debug_state, to, sizeof(local_state_s));
 
 	HUD_InitClientWeapons();	
@@ -1007,6 +1018,16 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		return;
 	}
 
+#if XASH_PSP
+	// Slots of weapons the player doesn't have (SevenKewp fills all 64 with placeholder custom
+	// weapons, 416 KB of objects) are left alone: their results are copied from the server's
+	// data below, as the round trip through the object would. The copies cost ~0.8 ms a frame
+	// in cache misses, for ~10 predicted commands. The ammo counts are the same for every weapon.
+	player.m_rgAmmo[ (int)from->client.vuser4[ 0 ] ] = (int)from->client.vuser4[ 1 ];
+	player.m_rgAmmo[ (int)from->client.vuser3[ 2 ] ] = (int)from->client.vuser4[ 2 ];
+#define PRED_SKIP( i ) ( from->weapondata[ i ].m_iId == 0 && ( i ) != from->client.m_iId && ( i ) != cmd->weaponselect )
+#endif
+
 	for ( i = 0; i < MAX_WEAPONS; i++ )
 	{
 		pCurrent = g_pWpns[ i ];
@@ -1014,6 +1035,10 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		{
 			continue;
 		}
+#if XASH_PSP
+		if ( PRED_SKIP( i ) )
+			continue;
+#endif
 
 		pfrom = &from->weapondata[ i ];
 		
@@ -1231,6 +1256,30 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 			memset( pto, 0, sizeof( weapon_data_t ) );
 			continue;
 		}
+#if XASH_PSP
+		if ( PRED_SKIP( i ) )
+		{
+			pfrom = &from->weapondata[ i ];
+			lastSkipped = true;
+			pto->m_fInReload = pfrom->m_fInReload;
+			pto->m_fInSpecialReload = pfrom->m_fInSpecialReload;
+			pto->m_iClip = pfrom->m_iClip;
+			pto->m_flNextPrimaryAttack = pfrom->m_flNextPrimaryAttack;
+			pto->m_flNextSecondaryAttack = pfrom->m_flNextSecondaryAttack;
+			pto->fuser4 = pfrom->fuser4;
+			pto->m_flTimeWeaponIdle = pfrom->m_flTimeWeaponIdle;
+			pto->fuser1 = pfrom->fuser1;
+			pto->fuser2 = pfrom->fuser2;
+			pto->fuser3 = pfrom->fuser3;
+			pto->iuser1 = pfrom->iuser1;
+			pto->iuser2 = pfrom->iuser2;
+			pto->iuser3 = pfrom->iuser3;
+		}
+		else
+		{
+		lastSkipped = false;
+		lastCurrent = pCurrent;
+#endif
 	
 		pto->m_fInReload				= pCurrent->m_fInReload;
 		pto->m_fInSpecialReload			= pCurrent->m_fInSpecialReload;
@@ -1246,6 +1295,9 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		pto->iuser1						= pCurrent->m_chargeReady;
 		pto->iuser2						= pCurrent->m_fInAttack;
 		pto->iuser3						= pCurrent->m_fireState;
+#if XASH_PSP
+		}
+#endif
 
 		// Decrement weapon counters, server does this at same time ( during post think, after doing everything else )
 		pto->m_flNextReload				-= cmd->msec / 1000.0;
@@ -1256,10 +1308,12 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		pto->m_flTimeWeaponIdle			-= cmd->msec / 1000.0;
 		pto->fuser1						-= cmd->msec / 1000.0;
 
+#if !XASH_PSP
 		to->client.vuser3[2]				= pCurrent->m_iSecondaryAmmoType;
 		to->client.vuser4[0]				= pCurrent->m_iPrimaryAmmoType;
 		to->client.vuser4[1]				= player.m_rgAmmo[ pCurrent->m_iPrimaryAmmoType ];
 		to->client.vuser4[2]				= player.m_rgAmmo[ pCurrent->m_iSecondaryAmmoType ];
+#endif
 
 /*		if ( pto->m_flPumpTime != -9999 )
 		{
@@ -1303,6 +1357,19 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 			pto->fuser1 = -0.001;
 		}
 	}
+
+#if XASH_PSP
+	{
+		// the last weapon of the loop sets these; a skipped one holds the server's types
+		const int sec = lastSkipped ? (int)from->client.vuser3[ 2 ] : lastCurrent->m_iSecondaryAmmoType;
+		const int pri = lastSkipped ? (int)from->client.vuser4[ 0 ] : lastCurrent->m_iPrimaryAmmoType;
+		to->client.vuser3[2]				= sec;
+		to->client.vuser4[0]				= pri;
+		to->client.vuser4[1]				= player.m_rgAmmo[ pri ];
+		to->client.vuser4[2]				= player.m_rgAmmo[ sec ];
+	}
+#undef PRED_SKIP
+#endif
 
 	// m_flNextAttack is now part of the weapons, but is part of the player instead
 	to->client.m_flNextAttack -= cmd->msec / 1000.0;

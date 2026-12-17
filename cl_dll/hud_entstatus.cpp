@@ -123,6 +123,30 @@ int CHudEntStatus::Draw(float flTime)
 
 	cl_entity_t* localPlayer = GetLocalPlayer();
 
+#if XASH_PSP
+	// the trace runs at 20 Hz, every frame it cost ~0.2 ms; the label stays up for a second anyway
+	static float lastTrace = -1.0f;
+	static int lookInfo;
+	const float traceTime = gEngfuncs.GetClientTime();
+
+	if (traceTime - lastTrace >= 0.05f || traceTime < lastTrace) {
+		pmtrace_t tr;
+		lastTrace = traceTime;
+		gEngfuncs.pEventAPI->EV_SetUpPlayerPrediction(false, true);
+		gEngfuncs.pEventAPI->EV_PushPMStates();
+		gEngfuncs.pEventAPI->EV_SetSolidPlayers(localPlayer->index - 1);
+		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+		gEngfuncs.pEventAPI->EV_PlayerTrace(gPlayerSim.v_origin, gPlayerSim.v_origin + forward*8192, 0, -1, &tr);
+		physent_t* hit = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
+		lookInfo = hit ? hit->info : 0;
+		gEngfuncs.pEventAPI->EV_PopPMStates();
+	}
+
+	physent_t lookPhys;
+	lookPhys.info = lookInfo;
+	physent_t* pPhys = &lookPhys;
+	cl_entity_t* pEnt = lookInfo ? gEngfuncs.GetEntityByIndex(lookInfo) : NULL;
+#else
 	pmtrace_t tr;
 	gEngfuncs.pEventAPI->EV_SetUpPlayerPrediction(false, true);
 	gEngfuncs.pEventAPI->EV_PushPMStates();
@@ -132,6 +156,7 @@ int CHudEntStatus::Draw(float flTime)
 	physent_t* pPhys = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
 	cl_entity_t* pEnt = pPhys && pPhys->info ? gEngfuncs.GetEntityByIndex(pPhys->info) : NULL;
 	gEngfuncs.pEventAPI->EV_PopPMStates();
+#endif
 
 	static int viewEnt = 0;
 	static float lastUpdate = 0;
