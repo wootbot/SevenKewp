@@ -346,7 +346,29 @@ void CHudScoreboard::DrawBoard( void )
 		ypos = DrawPlayers( 0, ypos, 0, team_info->name );
 	}
 
-	// the players without a team
+	// the players without a team: spectators, under a header of their own as on the PC
+	int numspec = 0;
+	for( i = 1; i < MAX_PLAYERS; i++ )
+	{
+		if( g_PlayerInfoList[i].name && g_PlayerInfoList[i].name[0] && g_PlayerExtraInfo[i].teamname[0] == 0 )
+			numspec++;
+	}
+
+	if( numspec )
+	{
+		ypos += 2;
+		if( ypos >= sb_ytop && ypos + rowh + 4 <= sb_y1 )
+		{
+			char buf[64];
+			const int ytext = ypos + 2;
+
+			sprintf( buf, "Spectators (%d %s)", numspec, numspec == 1 ? "player" : "players" );
+			SB_Text( sb_x0 + SB_BORDER, ytext, sb_name_max, buf, 160, 160, 160 );
+			FillRGBA( sb_x0 + SB_BORDER, ypos + rowh + 2, sb_x1 - sb_x0 - SB_BORDER * 2, 1, 160, 160, 160, 255 );
+		}
+		ypos += rowh + 4;
+	}
+
 	ypos = DrawPlayers( 0, ypos + 2, 0, "" );
 	SB_ClampScroll( ypos );
 }
