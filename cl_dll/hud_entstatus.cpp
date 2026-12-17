@@ -21,13 +21,35 @@ typedef uint16_t dstring_t;
 
 int g_plr_look_index; // player being looked at
 
+#if XASH_PSP
+// SevenKewp servers' names and hints: from the kernel with the first one, given back on
+// disconnect (PSP_ReleaseServerMemory)
+extern "C" void* PSP_KernelAlloc(unsigned int size, int* uid);
+extern "C" void PSP_KernelFree(int uid);
+static dstring_t* g_knownStrings;
+static int g_knownStringsUid = -1;
+static dstring_t g_knownStringNone;
+#define KNOWN_STRING(idx) (g_knownStrings ? g_knownStrings[(uint16_t)(idx)] : g_knownStringNone)
+#else
 dstring_t g_knownStrings[65536];
+#define KNOWN_STRING(idx) g_knownStrings[idx]
+#endif
 StringPool g_knownStringData;
+
+#if XASH_PSP
+void ReleaseKnownStrings() {
+	if (g_knownStrings)
+		PSP_KernelFree(g_knownStringsUid);
+	g_knownStrings = NULL;
+	g_knownStringsUid = -1;
+	g_knownStringData.clear();
+}
+#endif
 
 float* GetClientColor(int clientIndex);
 
 const char* GetDeltaString(dstring_t idx) {
-	return g_knownStringData.str(g_knownStrings[idx]);
+	return g_knownStringData.str(KNOWN_STRING(idx));
 }
 
 int CHudEntStatus::Init(void)
@@ -44,7 +66,12 @@ int CHudEntStatus::Init(void)
 int CHudEntStatus::VidInit(void)
 {
 	g_knownStringData.clear();
+#if XASH_PSP
+	if (g_knownStrings)
+		memset(g_knownStrings, 0, sizeof(dstring_t) * 65536);
+#else
 	memset(g_knownStrings, 0, sizeof(g_knownStrings));
+#endif
 	return 1;
 }
 
@@ -74,7 +101,7 @@ void unpackStatus(cl_entity_t* ent, const char*& name, uint16_t& ihint, RGB& col
 			color.b = ((icolor >> 0) & 0xF) * 17;
 		}
 
-		name = g_knownStringData.str(g_knownStrings[iname]);
+		name = g_knownStringData.str(KNOWN_STRING(iname));
 	}
 }
 
@@ -208,7 +235,7 @@ int CHudEntStatus::Draw(float flTime)
 		if (pEnt) {
 			unpackStatus(pEnt, name, ihint, color, invincible);
 
-			hint = g_knownStringData.str(g_knownStrings[ihint]);
+			hint = g_knownStringData.str(KNOWN_STRING(ihint));
 			uint32_t health = GetEntHealth(pEnt);
 			uint32_t armor = GetEntArmor(pEnt);
 
@@ -281,6 +308,14 @@ int CHudEntStatus::MsgFunc_StringIdx(const char* pszName, int iSize, void* pbuf)
 	const char* str = READ_STRING();
 
 	dstring_t ofs = g_knownStringData.alloc(str).offset;
+#if XASH_PSP
+	if (!g_knownStrings) {
+		g_knownStrings = (dstring_t*)PSP_KernelAlloc(sizeof(dstring_t) * 65536, &g_knownStringsUid);
+		if (!g_knownStrings)
+			return 1;
+		memset(g_knownStrings, 0, sizeof(dstring_t) * 65536);
+	}
+#endif
 	g_knownStrings[idx] = ofs;
 
 	//PRINTD("Known string %d = %s\n", idx, str);

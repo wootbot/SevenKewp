@@ -38,6 +38,9 @@
 #endif
 
 CustomWeaponParams* GetCustomWeaponParams(int id);
+#if XASH_PSP
+CustomWeaponParams* GetCustomWeaponParamsIfAny(int id); // doesn't create the weapon
+#endif
 void GetCurrentCustomWeaponAccuracy(int id, float& accuracyX, float& accuracyY, float& accuracyX2, float& accuracyY2, bool& dynamicAccuracy);
 void GetCurrentCustomWeaponState(int id, int& akimboClip);
 bool CanWeaponAkimbo(int id);
@@ -1494,7 +1497,11 @@ void CHudAmmo::DrawDynamicCrosshair() {
 
 
 	if (pw) {
+#if XASH_PSP
+		CustomWeaponParams* wcparams = GetCustomWeaponParamsIfAny(pw->iId);
+#else
 		CustomWeaponParams* wcparams = GetCustomWeaponParams(pw->iId);
+#endif
 		bool shouldDrawZoomCrosshair = pw->hZoomedCrosshair && IsWeaponZoomed() && (pw->iFlagsEx & WEP_FLAG_USE_ZOOM_CROSSHAIR);
 		bool shouldStretchZoom = wcparams && (wcparams->flags & FL_WC_WEP_ZOOM_SPR_STRETCH);
 

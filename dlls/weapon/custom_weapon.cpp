@@ -2807,8 +2807,25 @@ void UTIL_AutoReloadWeaponConfigs(bool enabled) {
 #if XASH_PSP
 // the custom weapon events of all weapons (see WcEventList in custom_weapon.h)
 #define WC_EVENT_POOL 512
-static WepEvt g_wcEventPool[WC_EVENT_POOL];
 static int g_wcEventPoolUsed;
+#ifdef CLIENT_DLL
+// from the kernel with the first custom weapon, given back on disconnect with the weapons
+// (PSP_ReleaseServerMemory in hl_weapons.cpp)
+extern "C" void* PSP_KernelAlloc(unsigned int size, int* uid);
+extern "C" void PSP_KernelFree(int uid);
+static WepEvt* g_wcEventPool;
+static int g_wcEventPoolUid = -1;
+
+void WC_ReleaseEventPool() {
+	if (g_wcEventPool)
+		PSP_KernelFree(g_wcEventPoolUid);
+	g_wcEventPool = NULL;
+	g_wcEventPoolUid = -1;
+	g_wcEventPoolUsed = 0;
+}
+#else
+static WepEvt g_wcEventPool[WC_EVENT_POOL];
+#endif
 static WepEvt g_wcNoEvent;
 
 WepEvt& WcEventList::operator[](int i) {
@@ -2826,6 +2843,15 @@ bool WcEventList::reserve(int n) {
 	// grow: a new block at the end of the pool (the old one is lost until the game restarts,
 	// the server sends the same weapons again on each map)
 	int want = V_max(n, 4);
+#ifdef CLIENT_DLL
+	if (!g_wcEventPool) {
+		g_wcEventPool = (WepEvt*)PSP_KernelAlloc(sizeof(WepEvt) * WC_EVENT_POOL, &g_wcEventPoolUid);
+		if (!g_wcEventPool) {
+			PRINTF("No memory for the custom weapon events\n");
+			return false;
+		}
+	}
+#endif
 	if (g_wcEventPoolUsed + want > WC_EVENT_POOL) {
 		PRINTF("Custom weapon event pool full (%d events), events dropped\n", WC_EVENT_POOL);
 		return false;

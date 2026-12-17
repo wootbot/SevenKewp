@@ -80,7 +80,13 @@ struct MeleeOpts {
 	int damage;
 	int damageBits;
 	int range;
+#ifdef XASH_PSP
+	// Vector's constructor zeroes it with word stores, at an odd address in this packed struct:
+	// an address error on the PSP whenever a CWeaponCustom is constructed. Same layout, no constructor.
+	struct { float x, y, z; } attackOffset;	// in forward, up, right units
+#else
 	Vector attackOffset;	// in forward, up, right units
+#endif
 	uint16_t missCooldown;	// cooldown millis for missing an attack
 	uint16_t hitCooldown;	// cooldown millis for hitting something
 	uint16_t decalDelay;	// how long to wait after hitting a wall to apply the decal

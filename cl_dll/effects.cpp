@@ -22,10 +22,35 @@ struct SpriteAdv {
 	int index;
 };
 
+#if XASH_PSP
+// from the kernel with the first effect, given back on disconnect (PSP_ReleaseServerMemory)
+extern "C" void* PSP_KernelAlloc(unsigned int size, int* uid);
+extern "C" void PSP_KernelFree(int uid);
+static SpriteAdv* g_sprAdvArgs;
+static int g_sprAdvArgsUid = -1;
+static SpriteAdv g_sprAdvNone; // without memory
+
+void ReleaseSpriteAdv() {
+	if (g_sprAdvArgs)
+		PSP_KernelFree(g_sprAdvArgsUid);
+	g_sprAdvArgs = NULL;
+	g_sprAdvArgsUid = -1;
+}
+#else
 SpriteAdv g_sprAdvArgs[MAX_ADV_SPRITES];
+#endif
 int g_advSpriteArgIdx;
 
 SpriteAdv& AllocSpriteAdv() {
+#if XASH_PSP
+	if (!g_sprAdvArgs) {
+		g_sprAdvArgs = (SpriteAdv*)PSP_KernelAlloc(sizeof(SpriteAdv) * MAX_ADV_SPRITES, &g_sprAdvArgsUid);
+		if (!g_sprAdvArgs) {
+			memset(&g_sprAdvNone, 0, sizeof(SpriteAdv));
+			return g_sprAdvNone;
+		}
+	}
+#endif
 	int idx = g_advSpriteArgIdx++ % MAX_ADV_SPRITES;
 
 	memset(&g_sprAdvArgs[idx], 0, sizeof(SpriteAdv));
@@ -82,6 +107,12 @@ void LinkSpriteAdv(tempent_s* temp, SpriteAdv& state) {
 
 // generic sprite effect routine
 void SpriteAdvCallback(tempent_s* tempent, float frametime, float curtime) {
+#if XASH_PSP
+	if (!g_sprAdvArgs) {
+		tempent->die = 0; // its state went with the server's memory
+		return;
+	}
+#endif
 	SpriteAdv& advSpr = g_sprAdvArgs[tempent->entity.curstate.iuser1];
 	SpriteAdvArgs& args = advSpr.args;
 

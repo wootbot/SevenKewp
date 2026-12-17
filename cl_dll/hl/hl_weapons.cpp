@@ -59,7 +59,11 @@ extern globalvars_t *gpGlobals;
 extern int g_iUser1;
 
 // Pool of client side entities/entvars_t
+#if XASH_PSP
+static entvars_t	ev[16]; // the player and Half-Life's weapons: custom weapons have their own (below)
+#else
 static entvars_t	ev[MAX_WEAPONS];
+#endif
 static int			num_ents = 0;
 
 // The entity we'll use to represent the local client
@@ -92,7 +96,38 @@ CHandGrenade g_HandGren;
 CSatchel g_Satchel;
 CTripmine g_Tripmine;
 CSqueak g_Snark;
+#if XASH_PSP
+/*
+SevenKewp's custom weapons (6.5 KB each, the 64 slots 416 KB) exist only once a server
+defines one, the player has it or holds it. Their memory comes from the kernel and goes
+back on disconnect (PSP_ReleaseServerMemory), where a local game's server library loads.
+Slots without an object predict as the placeholder weapons did (see PRED_SKIP).
+*/
+#include <new>
+extern "C" void* PSP_KernelAlloc(unsigned int size, int* uid);
+extern "C" void PSP_KernelFree(int uid);
+void HUD_PrepEntity( CBaseEntity *pEntity, CBasePlayer *pWeaponOwner );
+
+struct CustomWeaponSlot {
+	CWeaponCustom wc;
+	entvars_t ev;
+};
+
+class CustomWeaponStore {
+public:
+	bool has(int i) const { return i >= 0 && i < MAX_WEAPONS && slot[i]; }
+	CWeaponCustom& operator[](int i);
+	void release();
+private:
+	CustomWeaponSlot* slot[MAX_WEAPONS];
+	int uid[MAX_WEAPONS];
+};
+
+CustomWeaponStore g_customWeapon;
+static CustomWeaponSlot g_customWeaponFallback; // when the kernel has no memory left
+#else
 CWeaponCustom g_customWeapon[MAX_WEAPONS];
+#endif
 
 CWeaponCustom* g_activeWeaponCustom = NULL;
 
@@ -108,6 +143,13 @@ bool IsPredictionWeaponZoomed() {
 	return player.pev && player.pev->fov != 0 && player.pev->fov < 90;
 }
 
+#if XASH_PSP
+// for reading: NULL without a weapon (GetCustomWeaponParams creates it, for the configs)
+CustomWeaponParams* GetCustomWeaponParamsIfAny(int id) {
+	return g_customWeapon.has(id) ? &g_customWeapon[id].params : NULL;
+}
+#endif
+
 CustomWeaponParams* GetCustomWeaponParams(int id) {
 	if (id >= 0 && id < MAX_WEAPONS)
 		return &g_customWeapon[id].params;
@@ -122,7 +164,11 @@ CustomWeaponParams* GetCurrentCustomWeaponParams() {
 
 void GetCurrentCustomWeaponAccuracy(int id, float& accuracyX, float& accuracyY,
 	float& accuracyX2, float& accuracyY2, bool& dynamicAccuracy) {	
+#if XASH_PSP
+	if (g_customWeapon.has(id)) {
+#else
 	if (id >= 0 && id < MAX_WEAPONS) {
+#endif
 		CWeaponCustom* custom = &g_customWeapon[id];
 
 		if (custom->m_hasPredictionData) {
@@ -152,13 +198,23 @@ void GetAkimboViewModelState(studiohdr_t* header, int& seq, float& animtime, flo
 }
 
 bool CanWeaponAkimbo(int id) {
+#if XASH_PSP
+	if (g_customWeapon.has(id))
+#else
 	if (id >= 0 && id < MAX_WEAPONS)
+#endif
 		return g_customWeapon[id].CanAkimbo();
 	
 	return false;
 }
 
 void GetCurrentCustomWeaponState(int id, int& akimboClip) {
+#if XASH_PSP
+	if (id >= 0 && id < MAX_WEAPONS && !g_customWeapon.has(id)) {
+		akimboClip = -1; // what a placeholder weapon gives: not akimbo
+		return;
+	}
+#endif
 	if (id >= 0 && id < MAX_WEAPONS)
 		akimboClip = g_customWeapon[id].GetAkimboClip();
 }
@@ -168,6 +224,10 @@ bool IsViewModelAkimbo() {
 }
 
 int GetCustomWeaponBody(int id) {
+#if XASH_PSP
+	if (id >= 0 && id < MAX_WEAPONS && !g_customWeapon.has(id))
+		return 0;
+#endif
 	if (id >= 0 && id < MAX_WEAPONS)
 		return g_customWeapon[id].pev->body;
 
@@ -176,7 +236,11 @@ int GetCustomWeaponBody(int id) {
 }
 
 bool IsExclusiveWeapon(int id) {
+#if XASH_PSP
+	CustomWeaponParams* params = GetCustomWeaponParamsIfAny(id);
+#else
 	CustomWeaponParams* params = GetCustomWeaponParams(id);
+#endif
 	return params && (params->flags & FL_WC_WEP_EXCLUSIVE_HOLD);
 }
 
@@ -187,6 +251,10 @@ void InitCustomWeapon(int id) {
 
 void ResetCustomWeaponStates() {
 	for (int i = 0; i < MAX_WEAPONS; i++) {
+#if XASH_PSP
+		if (!g_customWeapon.has(i))
+			continue;
+#endif
 		g_customWeapon[i].m_lastBeamUpdate = 0;
 		g_customWeapon[i].m_bInAkimboReload = 0;
 		g_customWeapon[i].m_bWantAkimboReload = 0;
@@ -814,6 +882,13 @@ void HUD_InitClientWeapons( void )
 	HUD_PrepEntity( &g_Tripmine	, &player );
 	HUD_PrepEntity( &g_Snark	, &player );
 
+#if XASH_PSP
+	// custom weapons made before this
+	for (int i = 1; i < MAX_WEAPONS; i++) {
+		if (!g_pWpns[i] && g_customWeapon.has(i))
+			g_pWpns[i] = &g_customWeapon[i];
+	}
+#else
 	// fill remaining slots with dummy weapons
 	for (int i = 1; i < MAX_WEAPONS; i++) {
 		if (!g_pWpns[i]) {
@@ -823,7 +898,82 @@ void HUD_InitClientWeapons( void )
 			g_pWpns[i] = &g_customWeapon[i];
 		}
 	}
+#endif
 }
+
+#if XASH_PSP
+CWeaponCustom& CustomWeaponStore::operator[](int i) {
+	// the fallback is used like any weapon: it needs its entvars
+	g_customWeaponFallback.wc.pev = &g_customWeaponFallback.ev;
+
+	if (i < 0 || i >= MAX_WEAPONS)
+		return g_customWeaponFallback.wc;
+	if (slot[i])
+		return slot[i]->wc;
+
+	// Half-Life's weapons are set up first: their slots keep their weapon
+	HUD_InitClientWeapons();
+	const bool halfLifeSlot = g_pWpns[i] != NULL;
+
+	int id;
+	CustomWeaponSlot* s = (CustomWeaponSlot*)PSP_KernelAlloc(sizeof(CustomWeaponSlot), &id);
+	if (!s) {
+		gEngfuncs.Con_Printf("No memory for custom weapon %d\n", i);
+		return g_customWeaponFallback.wc;
+	}
+
+	// as the static array's objects were: zeroed, then constructed
+	memset(s, 0, sizeof(*s));
+	::new (&s->wc) CWeaponCustom(); // the global placement new: entities have their own
+	slot[i] = s;
+	uid[i] = id;
+
+	// the placeholder weapons' setup (HUD_InitClientWeapons), with their own entvars
+	if (i > 0 && !halfLifeSlot) {
+		s->wc.pev = &s->ev;
+		s->wc.Precache();
+		s->wc.Spawn();
+		s->wc.m_hPlayer = &player;
+		s->wc.m_iId = i;
+		g_pWpns[i] = &s->wc;
+	}
+	return s->wc;
+}
+
+void WC_ReleaseEventPool();
+void ReleaseKnownStrings();
+void ReleaseSpriteAdv();
+
+// HUD_PSPReleaseMemory (psp/client_psp.c): the engine disconnected
+extern "C" void PSP_ReleaseServerMemory() {
+	g_customWeapon.release();
+	memset(&g_customWeaponFallback.wc.params, 0, sizeof(CustomWeaponParams)); // events in the pool
+	WC_ReleaseEventPool();
+	ReleaseKnownStrings();
+	ReleaseSpriteAdv();
+}
+
+void CustomWeaponStore::release() {
+	for (int i = 0; i < MAX_WEAPONS; i++) {
+		if (!slot[i])
+			continue;
+
+		CWeaponCustom* wc = &slot[i]->wc;
+		if (g_pWpns[i] == wc)
+			g_pWpns[i] = NULL;
+		if (player.m_pActiveItem == wc)
+			player.m_pActiveItem = NULL;
+		if (player.m_pLastItem == wc)
+			player.m_pLastItem = NULL;
+		if (g_activeWeaponCustom == wc)
+			g_activeWeaponCustom = NULL;
+
+		wc->~CWeaponCustom();
+		PSP_KernelFree(uid[i]);
+		slot[i] = NULL;
+	}
+}
+#endif
 
 /*
 =====================
@@ -1031,14 +1181,16 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	for ( i = 0; i < MAX_WEAPONS; i++ )
 	{
 		pCurrent = g_pWpns[ i ];
+#if XASH_PSP
+		if ( PRED_SKIP( i ) )
+			continue;
+		if ( !pCurrent && i > 0 )
+			pCurrent = &g_customWeapon[ i ]; // a custom weapon the player has: made now
+#endif
 		if ( !pCurrent )
 		{
 			continue;
 		}
-#if XASH_PSP
-		if ( PRED_SKIP( i ) )
-			continue;
-#endif
 
 		pfrom = &from->weapondata[ i ];
 		
@@ -1251,7 +1403,12 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 
 		pto = &to->weapondata[ i ];
 
+#if XASH_PSP
+		// slot 0 has no weapon; the others without an object are placeholders
+		if ( !pCurrent && ( i == 0 || !PRED_SKIP( i ) ) )
+#else
 		if ( !pCurrent )
+#endif
 		{
 			memset( pto, 0, sizeof( weapon_data_t ) );
 			continue;
@@ -1259,21 +1416,11 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 #if XASH_PSP
 		if ( PRED_SKIP( i ) )
 		{
+			// all of it: the engine doesn't copy the weapons into "to" (CL_CopyLocalState), and a
+			// stale m_iId there would look like a weapon the player has in the next command
 			pfrom = &from->weapondata[ i ];
 			lastSkipped = true;
-			pto->m_fInReload = pfrom->m_fInReload;
-			pto->m_fInSpecialReload = pfrom->m_fInSpecialReload;
-			pto->m_iClip = pfrom->m_iClip;
-			pto->m_flNextPrimaryAttack = pfrom->m_flNextPrimaryAttack;
-			pto->m_flNextSecondaryAttack = pfrom->m_flNextSecondaryAttack;
-			pto->fuser4 = pfrom->fuser4;
-			pto->m_flTimeWeaponIdle = pfrom->m_flTimeWeaponIdle;
-			pto->fuser1 = pfrom->fuser1;
-			pto->fuser2 = pfrom->fuser2;
-			pto->fuser3 = pfrom->fuser3;
-			pto->iuser1 = pfrom->iuser1;
-			pto->iuser2 = pfrom->iuser2;
-			pto->iuser3 = pfrom->iuser3;
+			*pto = *pfrom;
 		}
 		else
 		{
@@ -1400,7 +1547,11 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 uint32_t g_cmd_id; // TODO: test what happens at overflow in pred code
 uint32_t g_latest_cmd_id; // ID of the most recent command
 
+#if XASH_PSP
+#define CMD_TIMER_HIST_SZ 1024 // the commands not acknowledged yet: tens (32 KB less)
+#else
 #define CMD_TIMER_HIST_SZ 8192
+#endif
 uint32_t g_cmd_timer_hist[CMD_TIMER_HIST_SZ]; // stores timer value at each cmd
 int g_cmd_timer_idx;
 uint32_t g_cmd_timer; // accumulates time from each new user command
