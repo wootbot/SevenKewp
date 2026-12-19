@@ -25,6 +25,9 @@
 #include <stdio.h>
 
 #include "vgui_TeamFortressViewport.h"
+#if XASH_PSP
+#include "keydefs.h"
+#endif
 
 #define MAX_MENU_STRING	512
 char g_szMenuString[MAX_MENU_STRING];
@@ -49,6 +52,10 @@ void CHudMenu :: InitHUDData( void )
 {
 	m_fMenuDisplayed = 0;
 	m_bitsValidSlots = 0;
+#if XASH_PSP
+	m_iSelMode = m_iSelItem = 0;
+	m_flSelectTime = 0;
+#endif
 	Reset();
 }
 
@@ -121,6 +128,180 @@ static inline const char* ParseEscapeToken( const char* token )
 }
 
 
+#if XASH_PSP
+/*
+No number keys on the PSP. Right, while a menu is up, starts picking an item with the d-pad
+(instead of the weapon menu): up and down move the highlight over the items the menu accepts,
+R picks it, L closes the menu, Right again stops. When a pick brings up another menu (a
+submenu or the next page), it goes on in that one.
+*/
+#ifndef K_AUX5
+#define K_AUX5 211
+#endif
+#define K_L_TRIGGER	( K_AUX5 )		// K_L1_BUTTON
+#define K_R_TRIGGER	( K_AUX5 + 1 )	// K_R1_BUTTON
+
+// a color or alignment code (see ParseEscapeToken)
+static bool Menu_IsCode( const char *s )
+{
+	return s[0] == '\\' && s[1] && strchr( "wdyrR", s[1] );
+}
+
+// the item number of a line ("1. text", "\\y2:\\w text", "3) text", 0 is 10), 0 when it isn't one
+static int Menu_LineItem( const char *s )
+{
+	for( ;; )
+	{
+		if( *s == ' ' || *s == '\t' )
+			s++;
+		else if( Menu_IsCode( s ))
+			s += 2;
+		else break;
+	}
+
+	if( *s < '0' || *s > '9' )
+		return 0;
+
+	const int item = *s == '0' ? 10 : *s - '0';
+	s++;
+	while( Menu_IsCode( s ))
+		s += 2;
+
+	return *s == '.' || *s == ')' || *s == ':' || *s == ' ' ? item : 0;
+}
+
+static int Menu_LineWidth( const char *s )
+{
+	int w = 0;
+
+	for( ; *s && *s != '\n'; s++ )
+	{
+		if( Menu_IsCode( s ))
+			s++;
+		else w += gHUD.m_scrinfo.charWidths[(unsigned char)*s];
+	}
+	return w;
+}
+
+// the valid items of the menu, top to bottom
+static int Menu_Items( int bits, int *items )
+{
+	int n = 0;
+
+	for( const char *s = g_szMenuString; *s; )
+	{
+		const int item = Menu_LineItem( s );
+
+		if( item && ( bits & ( 1 << ( item - 1 ))))
+		{
+			int j;
+			for( j = 0; j < n && items[j] != item; j++ );
+			if( j == n && n < 10 )
+				items[n++] = item;
+		}
+
+		while( *s && *s != '\n' )
+			s++;
+		if( *s )
+			s++;
+	}
+
+	return n;
+}
+
+// a valid highlighted item, the first one if it isn't
+static void Menu_CheckSel( CHudMenu *menu )
+{
+	int items[10];
+	const int n = Menu_Items( menu->m_bitsValidSlots, items );
+
+	for( int i = 0; i < n; i++ )
+	{
+		if( items[i] == menu->m_iSelItem )
+			return;
+	}
+
+	menu->m_iSelItem = n ? items[0] : 0;
+}
+
+static void Menu_Sound( const char *name )
+{
+	PlaySound( RemapFile( name ), 1 );
+}
+
+int CHudMenu :: KeyInput( int key )
+{
+	if( !m_fMenuDisplayed || !( m_iFlags & HUD_ACTIVE ))
+	{
+		m_iSelMode = 0;
+		return 0;
+	}
+
+	int items[10];
+	const int n = Menu_Items( m_bitsValidSlots, items );
+
+	if( key == K_RIGHTARROW )
+	{
+		if( !m_iSelMode && !n )
+			return 0; // nothing to pick: Right does what it's bound to
+
+		m_iSelMode = !m_iSelMode;
+		if( m_iSelMode )
+		{
+			Menu_CheckSel( this );
+			Menu_Sound( "common/wpn_hudon.wav" );
+		}
+		return 1;
+	}
+
+	if( !m_iSelMode )
+		return 0;
+
+	if( key == K_UPARROW || key == K_DOWNARROW )
+	{
+		int cur = 0;
+
+		if( !n )
+			return 1;
+
+		while( cur < n && items[cur] != m_iSelItem )
+			cur++;
+
+		if( cur == n )
+			cur = 0;
+		else cur = ( cur + ( key == K_DOWNARROW ? 1 : n - 1 )) % n;
+
+		m_iSelItem = items[cur];
+		Menu_Sound( "common/wpn_moveselect.wav" );
+		return 1;
+	}
+
+	if( key == K_R_TRIGGER )
+	{
+		if( m_iSelItem )
+		{
+			m_flSelectTime = gHUD.m_flTime;
+			SelectMenuItem( m_iSelItem );
+			Menu_Sound( "common/wpn_select.wav" );
+		}
+		return 1;
+	}
+
+	if( key == K_L_TRIGGER )
+	{
+		// closes the menu here only, as when its time runs out
+		m_iSelMode = 0;
+		m_fMenuDisplayed = 0;
+		m_iFlags &= ~HUD_ACTIVE;
+		Menu_Sound( "common/wpn_hudoff.wav" );
+		return 1;
+	}
+
+	return 0;
+}
+#endif
+
+
 int CHudMenu :: Draw( float flTime )
 {
 	// check for if menu is set to disappear
@@ -165,7 +346,24 @@ int CHudMenu :: Draw( float flTime )
 	menu_ralign	 = FALSE;
 
 	const char* sptr = g_szMenuString;
-	
+
+#if XASH_PSP
+	// the highlight goes under the text of the item picked with the d-pad
+	for ( int ly = y; m_iSelMode && *sptr; ly += nFontHeight )
+	{
+		if ( Menu_LineItem( sptr ) == m_iSelItem )
+		{
+			gEngfuncs.pfnFillRGBABlend( menu_x - 4, ly - 1, Menu_LineWidth( sptr ) + 8, nFontHeight, 255, 160, 0, 110 );
+			break;
+		}
+		sptr = strchr( sptr, '\n' );
+		if ( !sptr )
+			break;
+		sptr++;
+	}
+	sptr = g_szMenuString;
+#endif
+
 	while ( *sptr != '\0' )
 	{
 		if ( *sptr == '\\' )
@@ -202,7 +400,13 @@ int CHudMenu :: Draw( float flTime )
 			}
 		}
 	}
-	
+
+#if XASH_PSP
+	char hint[] = "Right: pick an item";
+	char hintSel[] = "Up/Down: choose  R: select  L: close  Right: back";
+	gHUD.DrawHudString( 20, y + nFontHeight + 4, ScreenWidth, m_iSelMode ? hintSel : hint, 140, 140, 140 );
+#endif
+
 	return 1;
 }
 
@@ -253,7 +457,7 @@ int CHudMenu :: MsgFunc_ShowMenu( const char *pszName, int iSize, void *pbuf )
 		}
 		else
 		{  // append to the current menu string
-			strncat( g_szPrelocalisedMenuString, READ_STRING(), MAX_MENU_STRING - strlen(g_szPrelocalisedMenuString) );
+			strncat( g_szPrelocalisedMenuString, READ_STRING(), MAX_MENU_STRING - strlen(g_szPrelocalisedMenuString) - 1 );
 		}
 		g_szPrelocalisedMenuString[MAX_MENU_STRING-1] = 0;  // ensure null termination (strncat/strncpy does not)
 
@@ -270,6 +474,17 @@ int CHudMenu :: MsgFunc_ShowMenu( const char *pszName, int iSize, void *pbuf )
 				free( temp );
 			}
 		}
+
+#if XASH_PSP
+		// d-pad picking goes on in a menu that replaces the shown one or comes right after a pick
+		if ( !NeedMore && m_iSelMode )
+		{
+			if ( m_fMenuDisplayed || gHUD.m_flTime - m_flSelectTime < 1.0f )
+				Menu_CheckSel( this );
+			else
+				m_iSelMode = 0;
+		}
+#endif
 
 		m_fMenuDisplayed = 1;
 		m_iFlags |= HUD_ACTIVE;

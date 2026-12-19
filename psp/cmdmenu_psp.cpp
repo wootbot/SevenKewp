@@ -252,6 +252,10 @@ int TeamFortressViewport::KeyInput( int down, int keynum, const char *pszCurrent
 		return 0;
 	}
 
+	// a text menu (votes, plugins): Right picks from it with the d-pad
+	if( !g_open && down && gHUD.m_Menu.KeyInput( keynum ))
+		return 0;
+
 	// the open weapon menu takes the d-pad
 	if( !g_open && down && gHUD.m_Ammo.MenuDpad( keynum ))
 		return 0;

@@ -334,6 +334,13 @@ public:
 
 	void SelectMenuItem( int menu_item );
 
+#if XASH_PSP
+	int KeyInput( int key );	// psp: picks an item with the d-pad, 1 when it took the key
+	int m_iSelMode;			// picking an item with the d-pad
+	int m_iSelItem;			// the highlighted item (1-10)
+	float m_flSelectTime;	// when an item was picked in it
+#endif
+
 	int m_fMenuDisplayed;
 	int m_bitsValidSlots;
 	float m_flShutoffTime;
