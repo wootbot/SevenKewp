@@ -23,6 +23,36 @@
 #include <stdio.h>
 
 #include "vgui_TeamFortressViewport.h"
+#if XASH_PSP
+#include "triangleapi.h"
+
+// the kill feed's weapon icons at half size: SPR_DrawAdditive can't scale
+#define DEATHNOTICE_ICON_SCALE( v ) ( ( v ) / 2 )
+
+static void DeathNotice_DrawIcon( HSPRITE spr, int x, int y, const wrect_t &rc, int r, int g, int b )
+{
+	const float sw = SPR_Width( spr, 0 ), sh = SPR_Height( spr, 0 );
+	const int w = DEATHNOTICE_ICON_SCALE( rc.right - rc.left ), h = DEATHNOTICE_ICON_SCALE( rc.bottom - rc.top );
+
+	if( sw <= 0 || sh <= 0 )
+		return;
+
+	const float s0 = rc.left / sw, s1 = rc.right / sw, t0 = rc.top / sh, t1 = rc.bottom / sh;
+
+	gEngfuncs.pTriAPI->RenderMode( kRenderTransAdd );
+	gEngfuncs.pTriAPI->SpriteTexture( (model_t *)gEngfuncs.GetSpritePointer( spr ), 0 );
+	gEngfuncs.pTriAPI->Color4ub( r, g, b, 255 );
+	gEngfuncs.pTriAPI->Begin( TRI_QUADS );
+	gEngfuncs.pTriAPI->TexCoord2f( s0, t0 ); gEngfuncs.pTriAPI->Vertex3f( x, y, 0 );
+	gEngfuncs.pTriAPI->TexCoord2f( s1, t0 ); gEngfuncs.pTriAPI->Vertex3f( x + w, y, 0 );
+	gEngfuncs.pTriAPI->TexCoord2f( s1, t1 ); gEngfuncs.pTriAPI->Vertex3f( x + w, y + h, 0 );
+	gEngfuncs.pTriAPI->TexCoord2f( s0, t1 ); gEngfuncs.pTriAPI->Vertex3f( x, y + h, 0 );
+	gEngfuncs.pTriAPI->End();
+	gEngfuncs.pTriAPI->RenderMode( kRenderNormal );
+}
+#else
+#define DEATHNOTICE_ICON_SCALE( v ) ( v )
+#endif
 
 DECLARE_MESSAGE( m_DeathNotice, DeathMsg );
 
@@ -41,7 +71,11 @@ struct DeathNoticeItem {
 #define MAX_DEATHNOTICES	4
 static int DEATHNOTICE_DISPLAY_TIME = 6;
 
+#if XASH_PSP
+#define DEATHNOTICE_TOP		21	// an empty line under the fps meter
+#else
 #define DEATHNOTICE_TOP		32
+#endif
 
 DeathNoticeItem rgDeathNoticeList[ MAX_DEATHNOTICES + 1 ];
 
@@ -99,12 +133,19 @@ int CHudDeathNotice :: Draw( float flTime )
 	int gap = 20;
 
 	wrect_t& sprite = gHUD.GetSpriteRect(m_HUD_d_skull);
-	gap = sprite.bottom - sprite.top;
+	gap = DEATHNOTICE_ICON_SCALE( sprite.bottom - sprite.top );
 
 	SCREENINFO screenInfo;
 	screenInfo.iSize = sizeof(SCREENINFO);
 	gEngfuncs.pfnGetScreenInfo(&screenInfo);
+#if XASH_PSP
+	// the feed's font is smaller than the one of iCharHeight, and has empty rows above and below
+	int textwide, texttall;
+	GetConsoleStringSize( "A", &textwide, &texttall );
+	gap = V_max( gap, texttall - 2 );
+#else
 	gap = V_max( gap, screenInfo.iCharHeight );
+#endif
 
 	for ( int i = 0; i < MAX_DEATHNOTICES; i++ )
 	{
@@ -127,10 +168,14 @@ int CHudDeathNotice :: Draw( float flTime )
 			// Draw the death notice
 			y = DEATHNOTICE_TOP + 2 + (gap * i);
 
+#if XASH_PSP
+			texty = y;
+#else
 			texty = y + 4;
+#endif
 
 			int id = (rgDeathNoticeList[i].iId == -1) ? m_HUD_d_skull : rgDeathNoticeList[i].iId;
-			x = ScreenWidth - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - (gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left) - 4;
+			x = ScreenWidth - ConsoleStringLen(rgDeathNoticeList[i].szVictim) - DEATHNOTICE_ICON_SCALE(gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left) - 4;
 
 			if ( !rgDeathNoticeList[i].iSuicide )
 			{
@@ -149,10 +194,16 @@ int CHudDeathNotice :: Draw( float flTime )
 			}
 
 			// Draw death weapon
+#if XASH_PSP
+			// in the middle of the text
+			const int icontall = DEATHNOTICE_ICON_SCALE( gHUD.GetSpriteRect(id).bottom - gHUD.GetSpriteRect(id).top );
+			DeathNotice_DrawIcon( gHUD.GetSprite(id), x, texty + ( texttall - icontall ) / 2, gHUD.GetSpriteRect(id), r, g, b );
+#else
 			SPR_Set( gHUD.GetSprite(id), r, g, b );
 			SPR_DrawAdditive( 0, x, y, &gHUD.GetSpriteRect(id) );
+#endif
 
-			x += (gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left);
+			x += DEATHNOTICE_ICON_SCALE(gHUD.GetSpriteRect(id).right - gHUD.GetSpriteRect(id).left);
 
 			// Draw victims name (if it was a player that was killed)
 			if (rgDeathNoticeList[i].iNonPlayerKill == FALSE)
