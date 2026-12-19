@@ -109,7 +109,7 @@ int CHudSayText :: Draw( float flTime )
 			if (chat.nameColor )
 			{
 				// it's a saytext string
-				char *buf = static_cast<char *>( _alloca( strlen(chat.text ) ) );
+				char *buf = static_cast<char *>( _alloca( MAX_CHARS_PER_LINE ) );
 				if ( buf )
 				{
 					//char buf[MAX_PLAYER_NAME_LENGTH+32];
@@ -119,8 +119,12 @@ int CHudSayText :: Draw( float flTime )
 					buf[ V_min(chat.nameLength, MAX_PLAYER_NAME_LENGTH+31) ] = 0;
 					gEngfuncs.pfnDrawSetTextColor(chat.nameColor[0], chat.nameColor[1], chat.nameColor[2] );
 					int x = DrawConsoleString( LINE_START, y, buf + 1 ); // don't draw the control code at the start
-					strncpy( buf, chat.text + chat.nameLength, strlen(chat.text));
-					buf[ strlen(chat.text + chat.nameLength) - 1 ] = '\0';
+					// (a wrapped line can end inside the name, and only the last line has the newline)
+					int textLength = strlen( chat.text );
+					strcpy( buf, chat.text + V_min( chat.nameLength, textLength ) );
+					textLength = strlen( buf );
+					if ( textLength > 0 && buf[textLength - 1] == '\n' )
+						buf[textLength - 1] = '\0';
 					// color is reset after each string draw
 					DrawConsoleString( x, y, buf ); 
 				}
@@ -198,19 +202,19 @@ void CHudSayText :: SayTextPrint( const char *pszBuf, int iBufSize, int clientIn
 		return; // only print to the console
 	}
 
-	int maxLines = MaxLines();
 	int i;
-	// find an empty string slot
-	for ( i = 0; i < maxLines; i++ )
+	// find an empty string slot (Draw shows the last MaxLines() of them). Wrapped text uses all of
+	// the slots, so stopping at MaxLines() here would overwrite the rest of a long message
+	for ( i = 0; i < MAX_LINES; i++ )
 	{
 		if ( ! *g_chatBuffer[i].text)
 			break;
 	}
-	if ( i == maxLines)
+	if ( i == MAX_LINES)
 	{
 		// force scroll buffer up
 		ScrollTextUp();
-		i = maxLines - 1;
+		i = MAX_LINES - 1;
 	}
 
 	g_chatBuffer[i].nameLength = 0;
@@ -234,7 +238,8 @@ void CHudSayText :: SayTextPrint( const char *pszBuf, int iBufSize, int clientIn
 		}
 	}
 
-	strncpy(g_chatBuffer[i].text, pszBuf, V_max(iBufSize , MAX_CHARS_PER_LINE) );
+	strncpy(g_chatBuffer[i].text, pszBuf, MAX_CHARS_PER_LINE - 1 );
+	g_chatBuffer[i].text[MAX_CHARS_PER_LINE - 1] = '\0';
 	g_chatBuffer[i].chatTime = gEngfuncs.GetClientTime();
 
 	// make sure the text fits in one line
@@ -305,10 +310,15 @@ void CHudSayText :: EnsureTextFitsInOneLineAndWrapIfHaveTo( int line )
 						// need to make more room to display text, scroll stuff up then fix the pointers
 						int linesmoved = ScrollTextUp();
 						line -= linesmoved;
-						last_break = last_break - (sizeof(g_chatBuffer[0].text) * linesmoved);
+						last_break = last_break - (sizeof(g_chatBuffer[0]) * linesmoved);
 					}
 				}
 				while ( j == MAX_LINES );
+
+				// the rest of the message shows as long as its start
+				g_chatBuffer[j].chatTime = g_chatBuffer[line].chatTime;
+				g_chatBuffer[j].nameColor = NULL;
+				g_chatBuffer[j].nameLength = 0;
 
 				// copy remaining string into next buffer,  making sure it starts with a space character
 				if ( (char)*last_break == (char)' ' )
