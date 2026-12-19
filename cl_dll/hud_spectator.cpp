@@ -751,7 +751,12 @@ void CHudSpectator::DirectorMessage( int iSize, void *pbuf )
 								
 								msg->effect = READ_BYTE();		// effect
 
-								UnpackRGB( (int&)msg->r1, (int&)msg->g1, (int&)msg->b1, READ_LONG() );		// color
+								// r1, g1 and b1 are bytes: writing ints there is an address error on the PSP
+								int r, g, b;
+								UnpackRGB( r, g, b, READ_LONG() );		// color
+								msg->r1 = r;
+								msg->g1 = g;
+								msg->b1 = b;
 								msg->r2 = msg->r1;
 								msg->g2 = msg->g1;
 								msg->b2 = msg->b1;
