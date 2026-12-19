@@ -527,6 +527,9 @@ void CHud :: VidInit( void )
 #if NO_VGUI
 	m_Scoreboard.VidInit();
 	m_MOTD.VidInit();
+	PSP_VoiceVidInit();
+	gViewPort->m_timeLeft = TIMELEFT_UNKNOWN; // of the last server
+	gViewPort->m_szNextMap[0] = 0;
 #else
 	GetClientVoiceMgr()->VidInit();
 #endif

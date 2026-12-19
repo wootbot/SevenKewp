@@ -79,7 +79,7 @@ void unpackStatus(cl_entity_t* ent, const char*& name, uint16_t& ihint, RGB& col
 	if (!ent)
 		return;
 	
-	if (ent->index < 32) {
+	if (ent->index <= 32) {
 		extra_player_info_t& info = g_PlayerExtraInfo[ent->index];
 		name = g_PlayerInfoList[ent->index].name;
 		ihint = 0;
@@ -106,12 +106,12 @@ void unpackStatus(cl_entity_t* ent, const char*& name, uint16_t& ihint, RGB& col
 }
 
 uint32_t GetEntHealth(cl_entity_t* ent) {
-	return ent->index < 32 ? g_PlayerExtraInfo[ent->index].health
+	return ent->index <= 32 ? g_PlayerExtraInfo[ent->index].health
 		: UTIL_DecompressUint(ent->curstate.health);
 }
 
 uint32_t GetEntArmor(cl_entity_t* ent) {
-	return ent->index < 32 ? g_PlayerExtraInfo[ent->index].armor : 0;
+	return ent->index <= 32 ? g_PlayerExtraInfo[ent->index].armor : 0;
 }
 
 std::string FormatLargeNumber(uint32_t num) {
@@ -205,7 +205,7 @@ int CHudEntStatus::Draw(float flTime)
 		&& gHUD.m_Nametags.m_HUD_nametag_info->value > 0;
 
 	if (mergeTags) {
-		if (pPhys->info < 32 && pPhys->info) {
+		if (pPhys->info <= 32 && pPhys->info) {
 			lastUpdate = now;
 			g_plr_look_index = viewEnt = pPhys->info;
 			return 1;

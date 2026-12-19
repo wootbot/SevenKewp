@@ -192,6 +192,7 @@ int CHud :: Redraw( float flTime, int intermission )
 	}
 
 #if NO_VGUI
+	PSP_DrawVoiceLabels();
 	PSP_DrawCommandMenu();
 #endif
 

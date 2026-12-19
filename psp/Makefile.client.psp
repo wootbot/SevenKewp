@@ -45,6 +45,7 @@ SRC += $(PSP_DIR)/scoreboard_psp.cpp
 SRC += $(PSP_DIR)/motd_psp.cpp
 SRC += $(PSP_DIR)/vgui_psp.cpp
 SRC += $(PSP_DIR)/cmdmenu_psp.cpp
+SRC += $(PSP_DIR)/voice_psp.cpp
 SRC += $(PSP_DIR)/sysmodule_psp.cpp
 
 # input

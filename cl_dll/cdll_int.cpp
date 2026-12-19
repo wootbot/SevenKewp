@@ -395,6 +395,8 @@ void CL_DLLEXPORT HUD_VoiceStatus(int entindex, qboolean bTalking)
 
 #if !NO_VGUI
 	GetClientVoiceMgr()->UpdateSpeakerStatus(entindex, bTalking);
+#else
+	PSP_VoiceStatus(entindex, bTalking != 0);
 #endif
 }
 

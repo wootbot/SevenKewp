@@ -295,6 +295,10 @@ void Beams( void )
 }
 #endif
 
+#if NO_VGUI
+void PSP_VoiceCreateEntities( void ); // psp/voice_psp.cpp
+#endif
+
 /*
 =========================
 HUD_CreateEntities
@@ -317,6 +321,8 @@ void CL_DLLEXPORT HUD_CreateEntities( void )
 
 #if !NO_VGUI
 	GetClientVoiceMgr()->CreateEntities();
+#else
+	PSP_VoiceCreateEntities();
 #endif
 }
 

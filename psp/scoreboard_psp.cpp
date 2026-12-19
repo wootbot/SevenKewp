@@ -22,6 +22,7 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "triangleapi.h"
+#include "vgui_TeamFortressViewport.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -108,8 +109,9 @@ static const int sb_teamcolors[5][3] =
 // the panel and its columns, set up each frame by Draw
 static int sb_x0, sb_x1, sb_y1;
 static int sb_ytop; // the rows are drawn between sb_ytop and sb_y1
-static int sb_score_x, sb_deaths_x, sb_latency_x; // right edges
+static int sb_status_x, sb_score_x, sb_deaths_x, sb_latency_x, sb_voice_x; // right edges
 static int sb_name_max;
+static bool sb_drawn[MAX_PLAYERS + 1]; // the players drawn this frame
 
 // the text: the engine draws console strings in the font con_fontsize selects,
 // set to the smallest one (0) while the scoreboard is drawn
@@ -190,11 +192,38 @@ static void SB_DrawNumber( int right, int y, int value, int r, int g, int b )
 	SB_TextRight( right, y, buf, r, g, b );
 }
 
-static void SB_DrawRowNumbers( int y, int frags, int deaths, int ping, int r, int g, int b )
+static void SB_DrawRowNumbers( int y, int frags, int deaths, int r, int g, int b )
 {
 	SB_DrawNumber( sb_score_x, y, frags, r, g, b );
 	SB_DrawNumber( sb_deaths_x, y, deaths, r, g, b );
-	SB_DrawNumber( sb_latency_x, y, ping, r, g, b );
+}
+
+// green to red, as on the PC
+static void SB_DrawPing( int y, int ping )
+{
+	if( ping >= 350 )
+		SB_DrawNumber( sb_latency_x, y, ping, 255, 0, 0 );
+	else if( ping >= 250 )
+		SB_DrawNumber( sb_latency_x, y, ping, 255, 128, 0 );
+	else if( ping >= 150 )
+		SB_DrawNumber( sb_latency_x, y, ping, 255, 255, 0 );
+	else if( ping >= 70 )
+		SB_DrawNumber( sb_latency_x, y, ping, 160, 255, 0 );
+	else SB_DrawNumber( sb_latency_x, y, ping, 0, 255, 0 );
+}
+
+// a SevenKewp server sends the player's state as the class
+static void SB_DrawStatus( int y, int status, int r, int g, int b )
+{
+	switch( status )
+	{
+	case 5: SB_TextRight( sb_status_x, y, "IDLE", 170, 0, 255 ); break;
+	case 4: SB_TextRight( sb_status_x, y, "IDLE", 255, 128, 0 ); break;
+	case 3: SB_TextRight( sb_status_x, y, "IDLE", 255, 255, 0 ); break;
+	case 2: SB_TextRight( sb_status_x, y, "SPEC", r, g, b ); break;
+	case 1: SB_TextRight( sb_status_x, y, "ALIVE", 0, 255, 0 ); break;
+	default: SB_TextRight( sb_status_x, y, "DEAD", 255, 0, 0 ); break;
+	}
 }
 
 int CHudScoreboard::Draw( float fTime )
@@ -217,18 +246,23 @@ void CHudScoreboard::DrawBoard( void )
 {
 	int i, j;
 	const int charh = sb_charh;
+
+	memset( sb_drawn, 0, sizeof( sb_drawn ));
 	const int rowh = charh + 3;
 	const int wide = V_min( ScreenWidth * 85 / 100, 640 );
 	const int ydent = ScreenHeight * 5 / 100;
-	const int colw = SB_TextLen( "LATENCY" ) + 12;
+	const int gap = 10;
+	const bool sevenkewp = gHUD.IsSevenKewpServer();
 
 	sb_x0 = ( ScreenWidth - wide ) / 2;
 	sb_x1 = sb_x0 + wide;
 	sb_y1 = ScreenHeight - ydent;
-	sb_latency_x = sb_x1 - SB_BORDER;
-	sb_deaths_x = sb_latency_x - colw;
-	sb_score_x = sb_deaths_x - colw;
-	sb_name_max = sb_score_x - colw + 8;
+	sb_voice_x = sb_x1 - SB_BORDER;
+	sb_latency_x = sb_voice_x - SB_TextLen( "VOICE" ) - gap;
+	sb_deaths_x = sb_latency_x - SB_TextLen( "LATENCY" ) - gap;
+	sb_score_x = sb_deaths_x - SB_TextLen( "DEATHS" ) - gap;
+	sb_status_x = sb_score_x - SB_TextLen( "SCORE" ) - gap;
+	sb_name_max = sb_status_x - ( sevenkewp ? SB_TextLen( "STATUS" ) + gap : 0 );
 
 	gEngfuncs.pfnFillRGBABlend( sb_x0, ydent, wide, sb_y1 - ydent, 0, 0, 0, 160 );
 
@@ -238,9 +272,47 @@ void CHudScoreboard::DrawBoard( void )
 	// the title: the server name
 	if( m_szServerName[0] )
 		SB_Text( sb_x0 + SB_BORDER, ypos, sb_x1 - SB_BORDER, m_szServerName, orange[0], orange[1], orange[2] );
+	ypos += charh + 2;
+
+	// the map; a SevenKewp server sends the next one and the time left
+	char info[160];
+	char map[64];
+	const char *level = gEngfuncs.pfnGetLevelName();
+	if( !strncmp( level, "maps/", 5 ))
+		level += 5;
+	strncpy( map, level, sizeof( map ) - 1 );
+	map[sizeof( map ) - 1] = 0;
+	if( char *ext = strstr( map, ".bsp" ))
+		*ext = 0;
+
+	int info_max = sb_x1 - SB_BORDER;
+	if( sevenkewp && gViewPort->m_timeLeft != TIMELEFT_UNKNOWN )
+	{
+		if( gViewPort->m_timeLeft >= 0 )
+			snprintf( info, sizeof( info ), "Time left: %d:%02d", gViewPort->m_timeLeft / 60, gViewPort->m_timeLeft % 60 );
+		else strcpy( info, "Time left: Infinite" );
+		SB_TextRight( info_max, ypos, info, orange[0], orange[1], orange[2] );
+		// the widest time with two digits of minutes: the next map beside it doesn't move every second
+		info_max -= V_max( SB_TextLen( info ), SB_TextLen( "Time left: 88:88" )) + gap * 2;
+	}
+
+	// the next map ends beside the time, what's left is for the name of this one
+	if( sevenkewp && gViewPort->m_szNextMap[0] )
+	{
+		snprintf( info, sizeof( info ), "Next: %.64s", gViewPort->m_szNextMap );
+		const int next_x = V_max( info_max - SB_TextLen( info ), sb_x0 + wide / 3 );
+		SB_Text( next_x, ypos, info_max, info, orange[0], orange[1], orange[2] );
+		info_max = next_x - gap;
+	}
+
+	snprintf( info, sizeof( info ), "Map: %s", map );
+	SB_Text( sb_x0 + SB_BORDER, ypos, info_max, info, orange[0], orange[1], orange[2] );
 	ypos += charh + 6;
 
 	// the column titles
+	if( sevenkewp )
+		SB_TextRight( sb_status_x, ypos, "STATUS", orange[0], orange[1], orange[2] );
+	SB_TextRight( sb_voice_x, ypos, "VOICE", orange[0], orange[1], orange[2] );
 	SB_TextRight( sb_score_x, ypos, "SCORE", orange[0], orange[1], orange[2] );
 	SB_TextRight( sb_deaths_x, ypos, "DEATHS", orange[0], orange[1], orange[2] );
 	SB_TextRight( sb_latency_x, ypos, "LATENCY", orange[0], orange[1], orange[2] );
@@ -265,6 +337,7 @@ void CHudScoreboard::DrawBoard( void )
 		if( !g_TeamInfo[i].scores_overriden )
 			g_TeamInfo[i].frags = g_TeamInfo[i].deaths = 0;
 		g_TeamInfo[i].ping = g_TeamInfo[i].packetloss = 0;
+		g_TeamInfo[i].activePercent = 0;
 		g_TeamInfo[i].ownteam = FALSE;
 	}
 
@@ -287,6 +360,9 @@ void CHudScoreboard::DrawBoard( void )
 			g_TeamInfo[j].deaths += g_PlayerExtraInfo[i].deaths;
 		}
 
+		if( g_PlayerExtraInfo[i].playerclass == 1 ) // alive
+			g_TeamInfo[j].activePercent++;
+
 		g_TeamInfo[j].ping += g_PlayerInfoList[i].ping;
 		g_TeamInfo[j].teamnumber = g_PlayerExtraInfo[i].teamnumber;
 
@@ -299,7 +375,10 @@ void CHudScoreboard::DrawBoard( void )
 		g_TeamInfo[i].already_drawn = FALSE;
 
 		if( g_TeamInfo[i].players > 0 )
+		{
 			g_TeamInfo[i].ping /= g_TeamInfo[i].players; // the average
+			g_TeamInfo[i].activePercent = g_TeamInfo[i].activePercent * 100 / g_TeamInfo[i].players;
+		}
 	}
 
 	// the teams, best first, each with its players
@@ -337,7 +416,13 @@ void CHudScoreboard::DrawBoard( void )
 
 			sprintf( buf, "%s (%d %s)", team_info->name, team_info->players, team_info->players == 1 ? "player" : "players" );
 			SB_Text( sb_x0 + SB_BORDER, ytext, sb_name_max, buf, c[0], c[1], c[2] );
-			SB_DrawRowNumbers( ytext, team_info->frags, team_info->deaths, team_info->ping, c[0], c[1], c[2] );
+			SB_DrawRowNumbers( ytext, team_info->frags, team_info->deaths, c[0], c[1], c[2] );
+			SB_DrawNumber( sb_latency_x, ytext, team_info->ping, c[0], c[1], c[2] );
+			if( sevenkewp )
+			{
+				sprintf( buf, "%d%%", (int)team_info->activePercent );
+				SB_TextRight( sb_status_x, ytext, buf, c[0], c[1], c[2] );
+			}
 			FillRGBA( sb_x0 + SB_BORDER, ypos + rowh + 2, sb_x1 - sb_x0 - SB_BORDER * 2, 1, c[0], c[1], c[2], 255 );
 		}
 
@@ -394,7 +479,7 @@ int CHudScoreboard::DrawPlayers( int xoffset, float ystart, int nameoffset, cons
 
 		for( int i = 1; i < MAX_PLAYERS; i++ )
 		{
-			if( !g_PlayerInfoList[i].name )
+			if( !g_PlayerInfoList[i].name || sb_drawn[i] )
 				continue;
 
 			if( team && stricmp( g_PlayerExtraInfo[i].teamname, team ))
@@ -416,7 +501,8 @@ int CHudScoreboard::DrawPlayers( int xoffset, float ystart, int nameoffset, cons
 		const extra_player_info_t *ex = &g_PlayerExtraInfo[best_player];
 
 		const char *name = pl_info->name;
-		pl_info->name = NULL; // drawn
+		// (clearing the name here took it from the name tags and the aim status too)
+		sb_drawn[best_player] = true;
 
 		if( ypos < sb_ytop || ypos + rowh > sb_y1 )
 		{
@@ -439,7 +525,11 @@ int CHudScoreboard::DrawPlayers( int xoffset, float ystart, int nameoffset, cons
 		}
 
 		SB_Text( sb_x0 + SB_BORDER + nameoffset, ypos + 1, sb_name_max, name, r, g, b );
-		SB_DrawRowNumbers( ypos + 1, ex->frags, ex->deaths, g_PlayerInfoList[best_player].ping, r, g, b );
+		SB_DrawRowNumbers( ypos + 1, ex->frags, ex->deaths, r, g, b );
+		SB_DrawPing( ypos + 1, g_PlayerInfoList[best_player].ping );
+		if( gHUD.IsSevenKewpServer( ))
+			SB_DrawStatus( ypos + 1, ex->playerclass, r, g, b );
+		PSP_DrawSpeaker( sb_voice_x - 18, ypos + ( rowh - 9 ) / 2, PSP_VoiceState( best_player ));
 
 		ypos += rowh;
 	}

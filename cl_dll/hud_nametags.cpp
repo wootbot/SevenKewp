@@ -125,11 +125,12 @@ int CHudNametags::Draw(float flTime)
         GetConsoleStringSize(name, &nameWidth, &nameHeight);
         
         const char* hpStr = "";
-        int hp = (info.health / (float)info.max_health) * 100;
+        // no max health before the player's first TagInfo: the division gave 2147m%
+        int hp = info.max_health ? (int)V_min((info.health / (float)info.max_health) * 100.0f, 2.0e9f) : 0;
         int hpWidth = 0;
         int hpHeight = 0;
         
-        if (info.specMode || m_HUD_nametag_hp->value == 0) {
+        if (info.specMode || m_HUD_nametag_hp->value == 0 || !info.max_health) {
             hpStr = "";
             hpWidth = 0;
         }

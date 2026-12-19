@@ -24,6 +24,7 @@
 #define MENU_PATCH_NOTES	10
 
 #define MAX_MAPNAME 256
+#define TIMELEFT_UNKNOWN -2 // not sent yet, or never (a server of another SevenKewp version)
 #ifndef MAX_SERVERNAME_LENGTH
 #define MAX_SERVERNAME_LENGTH 64
 #endif
@@ -64,6 +65,15 @@ public:
 };
 
 void PSP_DrawCommandMenu( void ); // cmdmenu_psp.cpp
+
+// voice_psp.cpp
+enum { VOICE_NEVER, VOICE_SILENT, VOICE_TALKING };
+void PSP_VoiceVidInit( void );
+void PSP_VoiceStatus( int entindex, bool talking );
+void PSP_VoiceCreateEntities( void );
+void PSP_DrawVoiceLabels( void );
+int PSP_VoiceState( int entindex );
+void PSP_DrawSpeaker( int x, int y, int state );
 
 class TeamFortressViewport
 {
@@ -119,7 +129,7 @@ public:
 
 	char m_szServerName[MAX_SERVERNAME_LENGTH] = "";
 	char m_szNextMap[MAX_MAPNAME] = "";
-	int m_timeLeft = 0;
+	int m_timeLeft = TIMELEFT_UNKNOWN; // -1: no limit
 	int m_iRandomPC = 0;
 	int m_iAllowSpectators = 0;
 };
