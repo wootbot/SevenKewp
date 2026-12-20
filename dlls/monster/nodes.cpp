@@ -23,6 +23,8 @@
 #include	"CBaseDoor.h"
 #include "monster/CBaseMonster.h"
 #include "PluginManager.h"
+#include <string>
+#include <unordered_set>
 
 #if !defined ( _WIN32 )
 #include <sys/stat.h>
@@ -280,7 +282,11 @@ int	CGraph :: HandleLinkEnt ( int iNode, entvars_t *pevLinkEnt, int afCapMask, N
 		return TRUE;
 	}
 
-	ALERT ( at_aiconsole, "Unhandled Ent in Path %s\n", STRING( pevLinkEnt->classname ) );
+	// Once per class: route table builds and monster path queries ask about the same entity millions of times, and at
+	// developer 2 printing every one stalled the server (sc_mirage1's button_target: 4.9 million lines in 2 minutes).
+	static std::unordered_set<std::string> reportedLinkEnts;
+	if ( reportedLinkEnts.insert( STRING( pevLinkEnt->classname ) ).second )
+		ALERT ( at_aiconsole, "Unhandled Ent in Path %s (reported once per class)\n", STRING( pevLinkEnt->classname ) );
 	return FALSE;
 }
 
