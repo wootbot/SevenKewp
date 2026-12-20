@@ -1414,6 +1414,10 @@ int CBaseMonster::CheckLocalMove(const Vector& vecStart, const Vector& vecEnd, C
 		if (!pObject)
 			continue;
 
+		if (pObject->pev->solid != SOLID_TRIGGER) {
+			continue; // switched off: it pushes nobody, and the restore below would switch it on
+		}
+
 		// get point inside this trigger closest to the target position
 		
 		if (!UTIL_PointInBox(vecEnd, pObject->pev->absmin - pushBboxExpand, pObject->pev->absmax + pushBboxExpand)) {
