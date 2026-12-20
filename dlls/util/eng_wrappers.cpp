@@ -1,3 +1,5 @@
+#include <vector>
+#include <algorithm>
 #include "extdll.h"
 #include "util.h"
 #include "CBaseMonster.h"
@@ -305,7 +307,9 @@ bool validate_mdl(const char* path, studiohdr_t* mdl) {
 	return true;
 }
 
-void PRECACHE_MODEL_SEQUENCE(const char* path, studiohdr_t* mdl, int sequence) {
+// Copies the events of a sequence. Precaching loads other models, which can evict this one from the engine's model cache, so
+// nothing may be read from the model after the first precache.
+static void getSequenceEvents(const char* path, studiohdr_t* mdl, int sequence, std::vector<mstudioevent_t>& events) {
 	if (sequence >= mdl->numseq) {
 		ALERT(at_warning, "Invalid sequence precache %d (max %d) on model %s\n", sequence, mdl->numseq, path);
 		return;
@@ -313,8 +317,13 @@ void PRECACHE_MODEL_SEQUENCE(const char* path, studiohdr_t* mdl, int sequence) {
 
 	mstudioseqdesc_t* seq = (mstudioseqdesc_t*)((byte*)mdl + mdl->seqindex) + sequence;
 
-	for (int k = 0; k < seq->numevents; k++) {
-		mstudioevent_t* evt = (mstudioevent_t*)((byte*)mdl + seq->eventindex) + k;
+	mstudioevent_t* first = (mstudioevent_t*)((byte*)mdl + seq->eventindex);
+	events.insert(events.end(), first, first + std::max(0, (int)seq->numevents));
+}
+
+static void precacheEvents(const std::vector<mstudioevent_t>& events) {
+	for (const mstudioevent_t& event : events) {
+		const mstudioevent_t* evt = &event;
 
 		std::string opt(evt->options, 64);
 		int lastDot = opt.find(".");
@@ -355,7 +364,9 @@ void PRECACHE_MODEL_SEQUENCE(const char* path, int sequence) {
 		return;
 	}
 
-	PRECACHE_MODEL_SEQUENCE(path, mdl, sequence);
+	std::vector<mstudioevent_t> events;
+	getSequenceEvents(path, mdl, sequence, events);
+	precacheEvents(events);
 }
 
 void PRECACHE_MODEL_EXTRAS(CBaseEntity* ent, const char* path, studiohdr_t* mdl) {
@@ -412,6 +423,7 @@ void PRECACHE_MODEL_EXTRAS(CBaseEntity* ent, const char* path, studiohdr_t* mdl)
 	}
 
 	// sounds and sprites attached to events
+	std::vector<mstudioevent_t> events;
 	for (int i = 0; i < mdl->numseq; i++) {
 		if (ent && ent->IsMonster()) {
 			mstudioseqdesc_t* seq = (mstudioseqdesc_t*)((byte*)mdl + mdl->seqindex) + i;
@@ -422,8 +434,9 @@ void PRECACHE_MODEL_EXTRAS(CBaseEntity* ent, const char* path, studiohdr_t* mdl)
 			}
 		}
 
-		PRECACHE_MODEL_SEQUENCE(path, mdl, i);
+		getSequenceEvents(path, mdl, i, events);
 	}
+	precacheEvents(events);
 }
 
 const char* getNotPrecachedModelPath() {
