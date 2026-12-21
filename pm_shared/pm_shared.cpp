@@ -1833,6 +1833,16 @@ int PM_CheckStuck (void)
 		idx = 1;
 
 	fTime = pmove->Sys_FloatTime();
+	if (pmove->server && (pmove->flags & FL_FAKECLIENT))
+	{
+		// Bots: game time. On a server running faster than real time, which frame got the nudge out of a monster's box
+		// depended on the machine's timing (fixed-seed test runs differed), and it came less often than in a normal game.
+		fTime = pmove->time * 0.001f;
+		if (rgStuckCheckTime[pmove->player_index][idx] > fTime)
+		{
+			rgStuckCheckTime[pmove->player_index][idx] = -1; // a new map (game time restarted), or a real player had the slot
+		}
+	}
 	// Too soon?
 	if (rgStuckCheckTime[pmove->player_index][idx] >= 
 		( fTime - PM_CHECKSTUCK_MINTIME ) )
